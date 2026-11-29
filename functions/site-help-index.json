@@ -1,5 +1,5 @@
 {
- "builtAt": "2026-11-27T23:55:00-05:00",
+ "builtAt": "2026-11-28T21:44:22-05:00",
  "source": "Written by hand from each hub's public HTML/JS (Bish 1.3.16, Home 1.2.97, Youth 7.19.15, Auction 1.15.13). No member data, names, phones or emails.",
  "note": "Private Horus site-help index (blackstoneward.org and all hubs). Functions bundle only; never host publicly. Add a hub by appending a hubs[] block; ids are <HUBCODE>-<n> and are never reused.",
  "hubs": [
@@ -160,7 +160,7 @@
      "tab": "sacrament",
      "anchor": "horus-launcher",
      "path": "/",
-     "text": "Horus \u2022 Website Guide is the assistant button at the top right of the Bishopric Workspace (a floating Horus head appears when you scroll down). Ask a General Handbook question or how to find or do something on blackstoneward.org or any of its hubs. Answers cite the Handbook section or link to the page or tab. Use the Sound button in its window to turn the sounds on or off. Conversations are not saved; Clear conversation or reloading clears them. Do not type names or private details."
+     "text": "Horus \u2022 Website Guide is the assistant button at the top right of the Bishopric Workspace (a floating Horus head appears when you scroll down). Ask me about the General Handbook, or how to use features on blackstoneward.org. I am a local AI model, hosted locally, not in the cloud, so queries remain private to our ward. Answers cite the Handbook section or link to the page or tab. Use the Sound button in its window to turn the sounds on or off."
     },
     {
      "id": "BISH-21",
