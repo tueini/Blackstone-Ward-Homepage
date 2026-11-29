@@ -48,3 +48,24 @@ No index rebuild is needed for 1.4.2: word families, stop words, fillers, IDF-we
 ## 4. Safeguards and courtesies (functions 1.4.4): `functions/handbookGuard.js`
 - Server-side only. Holds the profanity / explicit / jailbreak / off-topic lists, the Church-vocabulary list and the courtesy replies. Never copy it into any `public/` folder. Do not paste its lists into chat or reports (counts are in `COUNTS`).
 - To change a list or a reply, edit that file and run the test file. Refusal sentence: `MSG.refuse` in `handbookAssistant.js`.
+
+## 5. Retrieval constants (functions 1.4.6 tune, 2026-11-29)
+Tuned in `functions/handbookAssistant.js` (no index or embeddings rebuild). Version stays 1.4.6 (not yet deployed). Every constant changed in this tune is listed here.
+
+Changed:
+- `SYN.youth`: `['youth', 'young', 'aaronic']` -> `['youth', 'young', 'aaronic', 'turn 12', 'young women', 'aaronic priesthood', 'unendowed']`. Multi-word synonyms are phrase alternatives: every token must appear in the section (`synAlts` / `altScore`). This is what puts 26.3.1 ("year they turn 12", "unendowed members") into the lexical ranking for "temple recommend interviews for youth".
+- `SITE_K = 3` (new named constant; was a hard-coded `3` in `choose()`). How many site-help candidates are scored.
+- `SITE_CAP_HANDBOOK_QUERY = 1` (new). When the question does not match `HUB_INTENT` and Handbook hits exist, `choose()` keeps handbook-first and at most this many site-help slots, so a hybrid rank-7 section such as 7.3 stays in the 8-slot / 8000-character budget.
+
+Unchanged in this tune:
+- `TOP_K = 8`
+- `CONTEXT_MAX_CHARS = 8000`
+- `COS_FLOOR = 0.35`
+- `RRF_K = 60`
+- `LEX_RRF_WEIGHT = 2`
+- `MIN_SCORE = 2.5`
+- `HUB_MIN_SCORE = 1.5`
+- `NUM_CTX = 8192`
+- function memory `256MiB`
+
+Other `choose()` behavior (not a numeric constant): a Handbook-shaped question (`!HUB_INTENT`) with Handbook hits is no longer allowed to lead with site-help. Site-first intent questions such as "How do I use Horus?" are unchanged.
