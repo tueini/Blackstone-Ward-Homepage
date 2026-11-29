@@ -1,6 +1,6 @@
 {
   "name": "blackstone-ward-functions",
-  "version": "1.4.3",
+  "version": "1.4.4",
   "description": "Shared Firebase Cloud Functions for Blackstone Ward Hubs (WebAuthn Passkeys)",
   "main": "index.js",
   "engines": {
