@@ -1,10 +1,13 @@
 #!/usr/bin/env node
 'use strict';
+// Home functions 1.4.6 (2026-11-29, Duane t742u): heading parser also accepts id="p_XXXX" and <p class="title">
+// (chart/table titles); DEFAULT_CHAPTERS adds the 14 chapters the October 2026 update changed that were not in the
+// first set (5, 6, 8, 9, 13, 17, 19, 23, 24, 25, 27, 28, 36, 37).
 // Home functions 1.4.1 (2026-11-27, Duane t631u 11:44 PM ET: list-aware, fuller excerpts so a section such as 38.3 keeps every
 // list item; 1.4.0 cut it after the first). First built 1.4.0 (Duane go-ahead 10:20 PM ET, Q2 "YES"): builds the PRIVATE Handbook index used by
 // functions/handbookAssistant.js. Output: functions/handbook-index.json (functions bundle only; never under public/).
 // Reads the PUBLIC General Handbook (https://www.churchofjesuschrist.org/study/manual/general-handbook?lang=eng).
-// Each entry: section number, title, chapter, canonical URL (with the #title_numberN anchor) and a SHORT excerpt.
+// Each entry: section number, title, chapter, canonical URL (with the #title_numberN or #p_XXXX anchor) and a SHORT excerpt.
 // No secrets, no member data, no Firestore. Network: plain GETs of the public chapter pages, one at a time, ~1 s apart.
 //
 // Refresh (when the Church updates the Handbook, or monthly):
@@ -19,22 +22,37 @@ const path = require('path');
 
 const BASE = 'https://www.churchofjesuschrist.org/study/manual/general-handbook';
 // First set (Duane Q2): bishopric, youth, callings, interviews, meetings, records, finances, policies.
+// 1.4.6 adds the October 2026 update chapters that were left out of that first set.
 const DEFAULT_CHAPTERS = [
   '4-leadership-in-the-church-of-jesus-christ',
+  '5-general-and-area-leadership',
+  '6-stake-leadership',
   '7',                                   // Bishopric
+  '8-elders-quorum',
+  '9-relief-society',
   '10-aaronic-priesthood',
   '11-young-women',
   '12-primary',
+  '13-sunday-school',
+  '17-teaching-the-gospel',
   '18-priesthood-ordinances-and-blessings',
+  '19-music',
   '20-activities',
   '22-providing-for-temporal-needs',
+  '23',                                  // Sharing the Gospel
+  '24',                                  // Missionary Recommendations and Service
+  '25-temple-and-family-history-work',
   '26-temple-recommends',
+  '27-temple-ordinances-for-the-living',
+  '28',                                  // Temple Ordinances for the Deceased
   '29-meetings-in-the-church',
   '30-callings-in-the-church',
   '31',                                  // Interviews
   '32-repentance-and-membership-councils',
   '33-records-and-reports',
   '34-finances-and-audits',
+  '36-creating-changing-and-naming-new-units',
+  '37-specialized-stakes-wards-and-branches',
   '38-church-policies-and-guidelines'
 ];
 
@@ -93,10 +111,11 @@ function parseChapter(html, slug) {
   const chapterNum = (/<p[^>]*class="title-number"[^>]*>(.*?)<\/p>\s*<h1/s.exec(html) || [])[1];
   const chapterTitle = text(h1 ? h1[1] : slug);
   const body = html.slice(h1 ? h1.index : 0);
-  const re = /<p[^>]*class="title-number"[^>]*id="(title_number\d+)"[^>]*>(.*?)<\/p>\s*<h([2-6])[^>]*>(.*?)<\/h\3>/gs;
+  // 1.4.6: id may be title_numberN or p_XXXX (attribute order is not required). Title may be h2–h6 or <p class="title">.
+  const re = /<p(?=[^>]*class="[^"]*\btitle-number\b[^"]*")(?=[^>]*\bid="([^"]+)")[^>]*>(.*?)<\/p>\s*(?:<h([2-6])[^>]*>(.*?)<\/h\3>|<p(?=[^>]*class="title(?:\s[^"]*)?")[^>]*>(.*?)<\/p>)/gs;
   const heads = [];
   let m;
-  while ((m = re.exec(body))) heads.push({ anchor: m[1], section: text(m[2]).replace(/\.$/, ''), title: text(m[4]), start: m.index, end: re.lastIndex });
+  while ((m = re.exec(body))) heads.push({ anchor: m[1], section: text(m[2]).replace(/\.$/, ''), title: text(m[4] !== undefined ? m[4] : m[5]), start: m.index, end: re.lastIndex });
   const out = [];
   for (let i = 0; i < heads.length; i++) {
     const h = heads[i];
