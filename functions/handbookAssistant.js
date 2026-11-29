@@ -63,6 +63,8 @@ const PARTIAL_MIN_SCORE = 10;
 const PARTIAL_MIN_SCORE_FOLLOWUP = 7;
 const MIN_SCORE = 2.5;
 const HUB_MIN_SCORE = 1.5;
+const SITE_K = 3; // site-help candidates scored (was a hard-coded 3)
+const SITE_CAP_HANDBOOK_QUERY = 1; // 1.4.6: a Handbook-shaped question (no HUB_INTENT) keeps at most this many site-help slots so sections such as 7.3 stay in the TOP_K budget
 const HUB_INTENT = /\b(hub|tab|tabs|button|click|where (?:do|can|is|are)|how (?:do|can) (?:i|we)|find|website|site|admin|calendar|auction|open|print|export|download|sign ?in|log ?in|horus|page|screen|menu|save|add|enter|set ?up)\b/i;
 const CITE_RE = /\b(?:[A-Z]{3,6}-\d{1,3}|\d{1,2}(?:\.\d+){1,5})\b/g;
 const ANSWER_MAX_CHARS = 2000; // was 1400 in 1.4.0
@@ -118,7 +120,7 @@ const FILLER = new Set(('understand understands understood understanding assume 
   'however since given either whether some something anything someone anyone everyone thing things way ways kind sort lot lots many several ' +
   'ever still yet already now currently possible possibly maybe probably likely certain exactly typically usually generally').split(' '));
 const SYN = {
-  youth: ['youth', 'young', 'aaronic'], kid: ['child', 'children'], kids: ['child', 'children'], teen: ['youth', 'young'], teens: ['youth', 'young'],
+  youth: ['youth', 'young', 'aaronic', 'turn 12', 'young women', 'aaronic priesthood', 'unendowed'], kid: ['child', 'children'], kids: ['child', 'children'], teen: ['youth', 'young'], teens: ['youth', 'young'],
   recommend: ['recommend', 'temple'], tithe: ['tithing'], fast: ['fast', 'offering'], calling: ['calling', 'callings', 'call'],
   release: ['release', 'releasing'], bishop: ['bishop', 'bishopric'], counselor: ['counselor', 'counselors'], clerk: ['clerk'],
   secretary: ['secretary', 'executive'], interview: ['interview', 'interviews', 'meeting'], interviews: ['interview', 'interviews', 'meeting'], sacrament: ['sacrament'], baptism: ['baptism', 'baptize'],
@@ -154,9 +156,25 @@ function tokens(s) { return (norm(s).match(/[a-z0-9]+/g) || []).filter((w) => w.
 // One group per question word (the word plus its synonyms); coverage = share of groups a section matches.
 // 1.4.2: an age phrase such as "8 year old" or "12-year-olds" is dropped from the question (the Handbook writes "age 8" or "8-year-old" inconsistently).
 const AGE_RE = /\b\d{1,2}[\s-]*(?:years?|yrs?)[\s-]*olds?\b/g;
+function altTokens(t) { return Array.isArray(t) ? t : [t]; }
+// 1.4.6: a multi-word synonym (e.g. youth -> "turn 12") is a phrase alternative: every token must appear in the section.
+function synAlts(w) {
+  const alts = [stem(w)];
+  const seen = new Set([stem(w)]);
+  for (const s of (SYN[w] || [])) {
+    const parts = String(s).split(/\s+/).filter(Boolean).map(stem).filter(Boolean);
+    if (!parts.length) continue;
+    const alt = parts.length === 1 ? parts[0] : parts;
+    const key = Array.isArray(alt) ? alt.join('\0') : alt;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    alts.push(alt);
+  }
+  return alts;
+}
 function queryGroups(s) {
   const raw = [...new Set((norm(s).replace(AGE_RE, ' ').match(/[a-z0-9]+/g) || []).filter((w) => w.length > 1 && !STOP.has(w) && !FILLER.has(w)))];
-  const groups = raw.map((w) => [...new Set([stem(w), ...(SYN[w] || []).map(stem)])]);
+  const groups = raw.map((w) => synAlts(w));
   // 1.4.2: "who can baptize / confirm / ordain ..." asks who performs the ordinance, which the Handbook titles "Who Performs the Ordinance".
   if (WHO_PERFORMS_RE.test(norm(s)) && !groups.some((g) => g.includes('perform'))) { const g = ['perform']; g.boost = WHO_PERFORMS_BOOST; groups.push(g); }
   return groups;
@@ -195,22 +213,28 @@ function retrieveScored(index, question, extra = '', k = TOP_K, minScore = MIN_S
   if (!groups.length && !direct.length) return [];
   const k1 = 1.2; const b = 0.75;
   const idfOf = (t) => { const df = index.df.get(t); return df ? Math.log(1 + (index.n - df + 0.5) / (df + 0.5)) : 0; };
+  const idfAlt = (t) => Array.isArray(t) ? Math.max(0, ...t.map(idfOf)) : idfOf(t);
   const termScore = (d, t) => {
     const f = d.tf.get(t);
     if (!f) return 0;
     return idfOf(t) * (f * (k1 + 1)) / (f + k1 * (1 - b + b * d.len / index.avg));
   };
+  const altScore = (d, t) => {
+    if (!Array.isArray(t)) return termScore(d, t);
+    if (!t.length || !t.every((w) => d.tf.get(w))) return 0;
+    return Math.max(...t.map((w) => termScore(d, w)));
+  };
   // 1.4.2: coverage is weighted by IDF, so common words count little and rare topic words count a lot; a word found nowhere in this index
   // gets a modest fixed weight (an off-topic noun like "pizza" still counts against coverage, but cannot dominate). Long questions need less coverage.
   const UNKNOWN_W = 2;
-  const gw = groups.map((g) => Math.max(0, ...g.map(idfOf)) || UNKNOWN_W);
+  const gw = groups.map((g) => Math.max(0, ...g.map(idfAlt)) || UNKNOWN_W);
   const wTotal = gw.reduce((a, x) => a + x, 0);
   const minCov = groups.length >= 6 ? 0.35 : groups.length >= 2 ? 0.5 : 1;
   const scored = [];
   for (const d of index.docs) {
     let s = 0; let wHit = 0;
-    groups.forEach((g, gi) => { let best = 0; for (const t of g) best = Math.max(best, termScore(d, t)); if (best > 0) wHit += gw[gi]; s += best * (g.boost || 1); });
-    for (const g of extraGroups) { let best = 0; for (const t of g) best = Math.max(best, termScore(d, t)); s += best * 0.3; }
+    groups.forEach((g, gi) => { let best = 0; for (const t of g) best = Math.max(best, altScore(d, t)); if (best > 0) wHit += gw[gi]; s += best * (g.boost || 1); });
+    for (const g of extraGroups) { let best = 0; for (const t of g) best = Math.max(best, altScore(d, t)); s += best * 0.3; }
     const coverage = wTotal ? wHit / wTotal : 0;
     if (direct.includes(d.e.section)) { scored.push({ s: 100 + s, e: d.e }); continue; }
     if (coverage < minCov) continue;
@@ -294,18 +318,38 @@ function buildSiteIndex(raw) {
 // Picks the Handbook, the hub help, or both. Returns { mode, picked } (entries, best first).
 function choose(hbIndex, hubIndex, question, extra = '', hy = null) { // 1.4.4: hy = { qvec, emb } turns on the hybrid Handbook ranking
   const hb = hy ? retrieveHybrid(hbIndex, question, extra, hy.qvec, hy.emb, TOP_K) : retrieveScored(hbIndex, question, extra, TOP_K, MIN_SCORE);
-  const hub = hubIndex ? retrieveScored(hubIndex, question, extra, 3, HUB_MIN_SCORE) : [];
+  const hub = hubIndex ? retrieveScored(hubIndex, question, extra, SITE_K, HUB_MIN_SCORE) : [];
   const intent = HUB_INTENT.test(question);
   const hbTop = hb.length ? (Math.max(...hb.map((x) => x.s)) || MIN_SCORE) : 0; // 1.4.4: an embeddings-only list has no lexical score; it still counts as a Handbook match
   const hubTop = hub.length ? hub[0].s * (intent ? 2 : 1) : 0;
   if (!hbTop && !hubTop) return { mode: 'none', picked: [], top: 0 };
-  const hubFirst = hubTop > hbTop;
-  const [first, second] = hubFirst ? [hub, hb] : [hb, hub];
+  // 1.4.6: a Handbook-shaped question with Handbook hits is not allowed to lead with site-help; site-help slots are capped so rank-7 Handbook sections stay in the budget.
+  const hubFirst = hubTop > hbTop && (intent || !hb.length);
+  const siteCap = intent ? SITE_K : SITE_CAP_HANDBOOK_QUERY;
+  const hubCapped = hub.slice(0, siteCap);
   const firstTop = hubFirst ? hubTop : hbTop;
   const secondTop = hubFirst ? hbTop : hubTop;
-  const picked = first.slice(0, 8).map((x) => x.e); // was 3 in 1.4.2; matches the 8-section budget
-  let mode = hubFirst ? 'site' : 'handbook';
-  if (second.length && secondTop >= 0.6 * firstTop) { picked.push(...second.slice(0, hy ? Math.max(2, TOP_K - picked.length) : 2).map((x) => x.e)); mode = 'both'; } // 1.4.4: with hybrid on, the second list fills the remaining slots; lexical-only fallback stays exactly 1.4.3
+  const mix = hubCapped.length && hb.length && secondTop >= 0.6 * firstTop;
+  let picked;
+  let mode;
+  if (!mix) {
+    mode = hubFirst ? 'site' : 'handbook';
+    picked = (hubFirst ? hubCapped : hb).slice(0, TOP_K).map((x) => x.e);
+  } else if (!hy) {
+    // lexical-only fallback stays close to 1.4.3 (first up to 8, then up to 2 from second) but still honors the site cap
+    const first = hubFirst ? hubCapped : hb;
+    const second = hubFirst ? hb : hubCapped;
+    picked = first.slice(0, 8).map((x) => x.e);
+    picked.push(...second.slice(0, 2).map((x) => x.e));
+    mode = 'both';
+  } else {
+    mode = 'both';
+    const siteN = Math.min(siteCap, hubCapped.length);
+    const hbN = TOP_K - siteN;
+    picked = hubFirst
+      ? [...hubCapped.slice(0, siteN).map((x) => x.e), ...hb.slice(0, hbN).map((x) => x.e)]
+      : [...hb.slice(0, hbN).map((x) => x.e), ...hubCapped.slice(0, siteN).map((x) => x.e)];
+  }
   let chars = 0;
   const out = [];
   for (const e of picked) { if (chars + e.excerpt.length > CONTEXT_MAX_CHARS && out.length) break; out.push(e); chars += e.excerpt.length; }
@@ -323,8 +367,8 @@ function isFollowUp(question, prevQuestion) {
   if (!prev) return false;
   const q = queryGroups(question);
   if (q.length <= 2) return true;
-  const p = new Set(queryGroups(prev).flat());
-  const overlap = q.filter((g) => g.some((t) => p.has(t))).length;
+  const p = new Set(queryGroups(prev).flatMap((g) => g.flatMap(altTokens)));
+  const overlap = q.filter((g) => g.some((t) => altTokens(t).every((w) => p.has(w)))).length;
   return overlap > 0 || DEPENDENT_RE.test(question);
 }
 const FOLLOWUP_MAX_ENTRIES = 8; // was 6 in 1.4.2
@@ -763,5 +807,6 @@ function makeHandler({ db, admin, setCorsHeaders, isAllowedOrigin, getSecrets, f
 
 module.exports = {
   makeHandler, isChallenge, retrievalQuery, embedQueryText, parseEmbeddings, embedRanking, retrieveHybrid, COS_FLOOR, RRF_K, EMBED_MODEL, isFollowUp, followUpSections, selectContext, buildMessages, retrieveScored, PARTIAL_MIN_SCORE, PARTIAL_MIN_SCORE_FOLLOWUP, buildIndex, buildSiteIndex, retrieve, choose, shapeAnswer, classifyUpstream, parseConfig, isAllowed, resolveLeader, cleanHistory, phoneVariants,
-  SYSTEM_PROMPT, MSG, MODEL, UPSTREAM_BASE, NUM_PREDICT, UPSTREAM_TIMEOUT_MS, DEFAULT_SEATS, DEFAULT_LIMITS, LIMITS_COLLECTION
+  SYSTEM_PROMPT, MSG, MODEL, UPSTREAM_BASE, NUM_PREDICT, UPSTREAM_TIMEOUT_MS, DEFAULT_SEATS, DEFAULT_LIMITS, LIMITS_COLLECTION,
+  SYN, queryGroups, SITE_K, SITE_CAP_HANDBOOK_QUERY, HUB_INTENT, TOP_K, CONTEXT_MAX_CHARS, LEX_RRF_WEIGHT
 };
