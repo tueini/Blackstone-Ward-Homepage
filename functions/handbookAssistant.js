@@ -1,4 +1,9 @@
 'use strict';
+// Home functions 1.4.4 (2026-11-28, Duane Option B "yes please" via Joe 8:07 PM ET): hybrid Handbook retrieval. The lexical scorer is unchanged; embeddinggemma
+// section embeddings (precomputed into functions/handbook-embeddings.{json,f32}) are fused with it by reciprocal rank fusion; a section found only by embeddings
+// must reach cosine 0.35. Only the QUESTION is embedded at run time; if that fails the request is answered lexical-only (no error). Nothing new is logged or stored.
+// Safeguards (Duane t709u 8:14 PM ET): profanity, explicit/nudity, jailbreak phrasing and off-topic subjects get exactly MSG.refuse, decided server-side in handbookGuard.js
+// before any search or model call; the model prompt carries the same rule (11) as a second layer. Genuine Handbook questions on chastity, sexual conduct and abuse still answer.
 // Home functions 1.4.3 (2026-11-28, Duane Option A via Joe 7:54 PM ET): raise context to 8 sections / 8000 chars and num_ctx 8192. No other retrieval changes.
 // Home functions 1.4.2 (2026-11-27, Duane t644u 12:18 AM ET): follow-up retrieval fix. Word families (baptize/baptizing/baptized/baptism, child/children, approve/approved),
 // he/she stop words and conversational fillers, IDF-weighted coverage, follow-ups search with the earlier question and keep its sections plus siblings,
@@ -21,6 +26,9 @@
 //   sections) and site-help-index.json (how-tos for blackstoneward.org and every hub, per hub with URL metadata, no member
 //   data). Retrieval picks one or combines both; the server writes the Handbook links / site page and Bish tab targets. Nothing relevant -> no model call and a plain "not covered" answer.
 const crypto = require('node:crypto');
+const fs = require('node:fs');
+const path = require('node:path');
+const { screenQuestion, hasDomainTerm, courtesyReply } = require('./handbookGuard');
 
 const MODEL = 'gemma4:12b-mlx';
 const UPSTREAM_BASE = 'https://ai.blackstoneward.org';
@@ -41,6 +49,14 @@ const HIST_ITEM_MAX = 3000; // was 1500 in 1.4.0
 const HIST_TOTAL_MAX = 6000; // was 3500 in 1.4.0
 const TOP_K = 8; // was 4 in 1.4.2
 const CONTEXT_MAX_CHARS = 8000; // was 4200 in 1.4.2 (~8K section text, Option A; excerpts remain up to ~2200 chars)
+// 1.4.4: hybrid retrieval (lexical + embeddings).
+const EMBED_MODEL = 'embeddinggemma';
+const EMBED_QUERY_PREFIX = 'task: question answering | query: ';
+const EMBED_TIMEOUT_MS = 4000; // the chat call may use 50 s and the function has 60 s
+const EMBED_RETRY_MS = 60000; // after an embedding failure answer lexical-only for this long instead of paying a failed call per question
+const COS_FLOOR = 0.35; // a section found ONLY by embeddings must reach this cosine
+const RRF_K = 60; // reciprocal rank fusion constant
+const LEX_RRF_WEIGHT = 2; // lexical rank counts twice as much as the embedding rank (1 = plain RRF). Measured on 26 questions: "who schedules (bishop) interviews" puts 7.3 at rank 5 with 2, at 9 / 7 with 1
 // 1.4.2: when the model declines but the Handbook search was strong, link the closest sections instead of a flat refusal.
 // Off-topic questions can still match a few common words (scores up to ~10), so a fresh question needs a high score; a follow-up (topic already set) a lower one.
 const PARTIAL_MIN_SCORE = 10;
@@ -60,6 +76,7 @@ const MSG = {
   notAllowed: 'The Handbook assistant is not available for this sign-in.',
   badRequest: 'Please type a question (up to 1200 characters).',
   rateLimited: 'Too many questions in a short time. Please wait a moment and try again.',
+  refuse: 'Sorry, I cannot comment on that topic.', // 1.4.4: profanity, explicit/nudity, jailbreak and off-topic subjects (never the "couldn't find" wording)
   notCovered: "The General Handbook doesn't cover this.",
   partial: "I couldn't find a clear answer to that in the Handbook sections I found. The closest ones are linked below. Please open them, or search the General Handbook directly.",
   challengeNotCovered: "I looked again at the Handbook sections I found for your question and still can't confirm that from them. I only see short excerpts, so I may be missing it. Please check the General Handbook directly, and tell me the section number if you know it.",
@@ -85,7 +102,8 @@ const SYSTEM_PROMPT = [
   '7. If the user says an earlier answer was wrong, or that the Handbook does cover something, take it seriously. Re-read the excerpts above and the earlier question. If an excerpt supports the user, start with "You\'re right" or "I missed that", then answer from the excerpts and end with a Source line. If the excerpts still do not support it, say in one or two sentences what they do say, say you cannot confirm the rest from them, and name the section; do not repeat an earlier refusal word for word and do not argue.',
   '8. An earlier "doesn\'t cover this" reply in the conversation may have been given when the excerpts were incomplete. Decide only from the excerpts above.',
   '9. If the excerpts answer only part of the question, answer the part they do cover, say plainly which part they do not cover (for example, that it is the bishop\'s or stake president\'s decision, or that the excerpts do not say), and cite the sections you used. Do not use the exact refusal when any excerpt is relevant.',
-  '10. For a follow-up, the earlier messages give the topic ("he", "the child", "that"). Answer the follow-up from the excerpts above, which include sections for the earlier question too.'
+  '10. For a follow-up, the earlier messages give the topic ("he", "the child", "that"). Answer the follow-up from the excerpts above, which include sections for the earlier question too.',
+  '11. If the question is not about the General Handbook, Church matters or the ward website, or it asks for profanity, nudity or sexual content, reply exactly: "Sorry, I cannot comment on that topic." and nothing else. Use that reply ONLY for off-topic or explicit requests: a genuine question about what the Handbook says on chastity, sexual conduct, abuse, pornography or related policy is on topic, so answer it calmly and briefly from the excerpts with a Source line, and a Church question the excerpts do not cover still gets the "doesn\'t cover this" reply.'
 ].join('\n');
 
 // ---------------- Handbook index + retrieval (pure) ----------------
@@ -170,7 +188,7 @@ function buildIndex(raw) {
 }
 
 function retrieve(index, question, extra = '', k = TOP_K) { return retrieveScored(index, question, extra, k).map((x) => x.e); }
-function retrieveScored(index, question, extra = '', k = TOP_K, minScore = MIN_SCORE) {
+function retrieveScored(index, question, extra = '', k = TOP_K, minScore = MIN_SCORE, maxChars = CONTEXT_MAX_CHARS) { // 1.4.4: maxChars lets the hybrid ask for the full lexical ranking
   const groups = queryGroups(question);
   const extraGroups = queryGroups(extra);
   const direct = (String(question).match(/\b\d{1,2}(?:\.\d+){1,5}\b/g) || []).filter((s) => index.bySection.has(s));
@@ -204,7 +222,54 @@ function retrieveScored(index, question, extra = '', k = TOP_K, minScore = MIN_S
   let chars = 0;
   for (const x of scored) {
     if (picked.length >= k || x.s < minScore) break;
-    if (chars + x.e.excerpt.length > CONTEXT_MAX_CHARS && picked.length) continue; // 1.4.2: skip one that does not fit instead of stopping
+    if (chars + x.e.excerpt.length > maxChars && picked.length) continue; // 1.4.2: skip one that does not fit instead of stopping
+    picked.push(x); chars += x.e.excerpt.length;
+  }
+  return picked;
+}
+
+// ---------------- Hybrid retrieval (1.4.4) ----------------
+// Lexical ranking (the scorer above, score >= MIN_SCORE) fused with the embedding ranking by reciprocal rank fusion (k = 60). A section found ONLY by
+// embeddings must reach COS_FLOOR; a section the lexical scorer also found keeps its embedding term whatever its cosine. Section embeddings are
+// precomputed (scripts/build-handbook-embeddings.cjs); a set that does not match this index (stale, wrong model or size) is refused, so the caller falls back to lexical.
+function parseEmbeddings(meta, buf, index) {
+  if (!meta || typeof meta !== 'object' || !buf || !Array.isArray(meta.sections)) return null;
+  const dim = meta.dim; const count = meta.count;
+  if (meta.model !== EMBED_MODEL || !Number.isInteger(dim) || dim < 1 || dim > 4096 || count !== meta.sections.length || buf.length !== count * dim * 4) return null;
+  if (!meta.indexBuiltAt || meta.indexBuiltAt !== index.builtAt) return null;
+  const vecs = new Float32Array(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength));
+  if (!Number.isFinite(vecs[0]) || !Number.isFinite(vecs[vecs.length - 1])) return null;
+  return { dim, vecs, rowOf: new Map(meta.sections.map((s, i) => [s, i])) };
+}
+function embedRanking(emb, index, qvec) {
+  const out = [];
+  for (const d of index.docs) {
+    const row = emb.rowOf.get(d.e.section);
+    if (row === undefined) continue;
+    let dot = 0; const o = row * emb.dim;
+    for (let i = 0; i < emb.dim; i++) dot += emb.vecs[o + i] * qvec[i];
+    out.push({ e: d.e, cos: dot });
+  }
+  out.sort((a, b) => b.cos - a.cos);
+  return out;
+}
+// Same shape as retrieveScored ({ s, e }, best first, budgeted by k and CONTEXT_MAX_CHARS); s stays the LEXICAL score (0 for an embeddings-only hit).
+function retrieveHybrid(index, question, extra, qvec, emb, k = TOP_K) {
+  const lex = retrieveScored(index, question, extra, Infinity, MIN_SCORE, Infinity);
+  const lexBy = new Map(lex.map((x, i) => [x.e.section, { s: x.s, rank: i + 1 }]));
+  const cands = new Map();
+  embedRanking(emb, index, qvec).forEach((x, i) => {
+    const l = lexBy.get(x.e.section);
+    if (!l && x.cos < COS_FLOOR) return;
+    cands.set(x.e.section, { s: l ? l.s : 0, e: x.e, cos: x.cos, embedRank: i + 1, lexRank: l ? l.rank : 0, hy: 1000 / (RRF_K + i + 1) + (l ? LEX_RRF_WEIGHT * 1000 / (RRF_K + l.rank) : 0) });
+  });
+  lex.forEach((x, i) => { if (!cands.has(x.e.section)) cands.set(x.e.section, { s: x.s, e: x.e, cos: 0, embedRank: 0, lexRank: i + 1, hy: LEX_RRF_WEIGHT * 1000 / (RRF_K + i + 1) }); });
+  const all = [...cands.values()].sort((a, b) => b.hy - a.hy || b.s - a.s || (a.e.section < b.e.section ? -1 : 1));
+  const picked = [];
+  let chars = 0;
+  for (const x of all) {
+    if (picked.length >= k) break;
+    if (chars + x.e.excerpt.length > CONTEXT_MAX_CHARS && picked.length) continue;
     picked.push(x); chars += x.e.excerpt.length;
   }
   return picked;
@@ -227,11 +292,11 @@ function buildSiteIndex(raw) {
 }
 
 // Picks the Handbook, the hub help, or both. Returns { mode, picked } (entries, best first).
-function choose(hbIndex, hubIndex, question, extra = '') {
-  const hb = retrieveScored(hbIndex, question, extra, TOP_K, MIN_SCORE);
+function choose(hbIndex, hubIndex, question, extra = '', hy = null) { // 1.4.4: hy = { qvec, emb } turns on the hybrid Handbook ranking
+  const hb = hy ? retrieveHybrid(hbIndex, question, extra, hy.qvec, hy.emb, TOP_K) : retrieveScored(hbIndex, question, extra, TOP_K, MIN_SCORE);
   const hub = hubIndex ? retrieveScored(hubIndex, question, extra, 3, HUB_MIN_SCORE) : [];
   const intent = HUB_INTENT.test(question);
-  const hbTop = hb.length ? hb[0].s : 0;
+  const hbTop = hb.length ? (Math.max(...hb.map((x) => x.s)) || MIN_SCORE) : 0; // 1.4.4: an embeddings-only list has no lexical score; it still counts as a Handbook match
   const hubTop = hub.length ? hub[0].s * (intent ? 2 : 1) : 0;
   if (!hbTop && !hubTop) return { mode: 'none', picked: [], top: 0 };
   const hubFirst = hubTop > hbTop;
@@ -240,7 +305,7 @@ function choose(hbIndex, hubIndex, question, extra = '') {
   const secondTop = hubFirst ? hbTop : hubTop;
   const picked = first.slice(0, 8).map((x) => x.e); // was 3 in 1.4.2; matches the 8-section budget
   let mode = hubFirst ? 'site' : 'handbook';
-  if (second.length && secondTop >= 0.6 * firstTop) { picked.push(...second.slice(0, 2).map((x) => x.e)); mode = 'both'; }
+  if (second.length && secondTop >= 0.6 * firstTop) { picked.push(...second.slice(0, hy ? Math.max(2, TOP_K - picked.length) : 2).map((x) => x.e)); mode = 'both'; } // 1.4.4: with hybrid on, the second list fills the remaining slots; lexical-only fallback stays exactly 1.4.3
   let chars = 0;
   const out = [];
   for (const e of picked) { if (chars + e.excerpt.length > CONTEXT_MAX_CHARS && out.length) break; out.push(e); chars += e.excerpt.length; }
@@ -306,11 +371,19 @@ function retrievalQuery(question, lastUserText) {
   return { query: `${prev} ${rest}`.trim(), extra: '', challenge: true };
 }
 
+// 1.4.4: the text that gets embedded. A follow-up is embedded together with the earlier question (as the lexical follow-up search does); a challenge already carries it.
+function embedQueryText(question, lastUserText) {
+  const rq = retrievalQuery(question, lastUserText);
+  const prev = String(lastUserText || '').trim();
+  const text = (rq.challenge || !prev || !isFollowUp(question, prev)) ? rq.query : `${prev} ${question}`;
+  return text.slice(0, 2000);
+}
+
 // The whole retrieval step for one request (used by the handler and by the tests).
-function selectContext(idx, siteIdx, question, history = []) {
+function selectContext(idx, siteIdx, question, history = [], hy = null) {
   const lastUser = [...history].reverse().find((x) => x.role === 'user');
   const rq = retrievalQuery(question, lastUser ? lastUser.content : '');
-  const chosen = choose(idx, siteIdx, rq.query, rq.extra);
+  const chosen = choose(idx, siteIdx, rq.query, rq.extra, hy);
   let { mode, picked } = chosen;
   let followUp = false;
   if (lastUser && (rq.challenge || isFollowUp(question, lastUser.content))) {
@@ -334,6 +407,7 @@ function buildMessages(question, history, picked) {
 function shapeAnswer(content, picked) {
   let t = String(content || '').replace(/<think>[\s\S]*?<\/think>/gi, '').replace(/https?:\/\/\S+/g, '').replace(/\r/g, '').trim();
   const supplied = new Map(picked.map((e) => [e.section, e]));
+  if (/cannot comment on that topic/i.test(t.slice(0, 200))) return { covered: false, refused: true }; // 1.4.4: the model applied prompt rule 11
   if (!t || /does(?:n['’]t| not) cover this/i.test(t.slice(0, 200)) || /do(?:n['’]t| not) know how to do that/i.test(t.slice(0, 200)) || !picked.length) return { covered: false };
   const lines = t.split('\n');
   const cited = [];
@@ -490,11 +564,25 @@ function defaultLog(level, obj) {
 
 // ---------------- handler ----------------
 function makeHandler({ db, admin, setCorsHeaders, isAllowedOrigin, getSecrets, fetchImpl = (...a) => fetch(...a),
-  now = () => new Date(), log = defaultLog, index: rawIndex = null, siteIndex: rawSiteIndex = null, upstreamTimeoutMs = UPSTREAM_TIMEOUT_MS }) {
+  now = () => new Date(), log = defaultLog, index: rawIndex = null, siteIndex: rawSiteIndex = null, upstreamTimeoutMs = UPSTREAM_TIMEOUT_MS, embeddings: rawEmbeddings = undefined }) {
   let index = null;
   let hubIndex = null;
   const getIndex = () => (index || (index = buildIndex(rawIndex || require('./handbook-index.json'))));
   const getSiteIndex = () => (hubIndex || (hubIndex = buildSiteIndex(rawSiteIndex || require('./site-help-index.json'))));
+  // 1.4.4: section embeddings. undefined = read functions/handbook-embeddings.{json,f32} on first use; false = off (tests); null/unusable = lexical only.
+  let emb;
+  let embedSkipUntil = 0;
+  const getEmb = () => {
+    if (emb !== undefined) return emb;
+    try {
+      if (rawEmbeddings === false) emb = null;
+      else {
+        const src = rawEmbeddings || { meta: JSON.parse(fs.readFileSync(path.join(__dirname, 'handbook-embeddings.json'), 'utf8')), buf: fs.readFileSync(path.join(__dirname, 'handbook-embeddings.f32')) };
+        emb = parseEmbeddings(src.meta, src.buf, getIndex());
+      }
+    } catch (_) { emb = null; }
+    return emb;
+  };
 
   async function callUpstream(pathName, init, timeoutMs) {
     let secrets;
@@ -520,6 +608,28 @@ function makeHandler({ db, admin, setCorsHeaders, isAllowedOrigin, getSecrets, f
     try { json = JSON.parse(bodyText); } catch (_) { json = null; }
     if (!json || typeof json !== 'object') return { ok: false, cls: 'bad-response', status: 200 };
     return { ok: true, json, status: 200 };
+  }
+
+  // Embeds the question on the same Ollama (Cloudflare Access) as the chat. Never throws and never fails the request: any problem returns a status
+  // and the caller answers lexical-only. After a failure the next EMBED_RETRY_MS are skipped.
+  async function embedQuestion(text) {
+    const e = getEmb();
+    if (!e) return { status: 'off' };
+    if (now().getTime() < embedSkipUntil) return { status: 'skipped' };
+    let up;
+    try {
+      up = await callUpstream('/api/embed', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ model: EMBED_MODEL, input: [EMBED_QUERY_PREFIX + text], truncate: true, keep_alive: '30m' })
+      }, EMBED_TIMEOUT_MS);
+    } catch (_) { up = { ok: false, cls: 'network' }; }
+    const v = up.ok && Array.isArray(up.json.embeddings) ? up.json.embeddings[0] : null;
+    if (!Array.isArray(v) || v.length !== e.dim || !v.every(Number.isFinite)) {
+      embedSkipUntil = now().getTime() + EMBED_RETRY_MS;
+      return { status: 'down', cls: up.ok ? 'bad-response' : up.cls };
+    }
+    const n = Math.sqrt(v.reduce((a, x) => a + x * x, 0)) || 1;
+    return { status: 'ok', qvec: Float32Array.from(v, (x) => x / n) };
   }
 
   return async (req, res) => {
@@ -584,14 +694,32 @@ function makeHandler({ db, admin, setCorsHeaders, isAllowedOrigin, getSecrets, f
         return send(200, { ok: true, code: 'ok', ollama: 'up', version: typeof up.json.version === 'string' ? up.json.version.slice(0, 40) : '', indexBuilt: getIndex().builtAt });
       }
 
+      // 1.4.4 (t710u): a whole-message courtesy (hi, thanks, bye, how are you, who are you) gets a canned reply: no search, embedding or model call. Runs before the safeguards;
+      // "thanks" plus profanity is not a whole-message courtesy, so it falls through to the safeguard below and is refused.
+      const courtesy = courtesyReply(question);
+      if (courtesy) {
+        meta.outcome = 'courtesy';
+        return send(200, { ok: true, code: 'ok', covered: false, courtesy: true, answer: courtesy, sources: [], handbookUrl: HANDBOOK_URL, truncated: false, indexBuilt: getIndex().builtAt });
+      }
+      // 1.4.4: server-side safeguards, before any search, embedding or model call. A decline is answered with exactly MSG.refuse.
+      const screen = screenQuestion(question);
+      if (screen.decline) {
+        meta.outcome = 'declined'; meta.guard = screen.reason;
+        return send(200, { ok: true, code: 'ok', covered: false, answer: MSG.refuse, sources: [], handbookUrl: HANDBOOK_URL, truncated: false, indexBuilt: getIndex().builtAt });
+      }
       const idx = getIndex();
-      const { rq, chosen, mode, picked, followUp } = selectContext(idx, getSiteIndex(), question, history);
+      const lastUserMsg = [...history].reverse().find((x) => x.role === 'user');
+      // On-topic = Church / Handbook / website vocabulary in the question, or a follow-up to an on-topic question. Off-topic + nothing found = MSG.refuse; on-topic + nothing found = the "couldn't find" messages.
+      const onTopic = hasDomainTerm(question) || !!(lastUserMsg && isFollowUp(question, lastUserMsg.content) && hasDomainTerm(lastUserMsg.content));
+      const eq = await embedQuestion(embedQueryText(question, lastUserMsg ? lastUserMsg.content : ''));
+      meta.hybrid = eq.status; if (eq.cls) meta.embedErr = eq.cls;
+      const { rq, chosen, mode, picked, followUp } = selectContext(idx, getSiteIndex(), question, history, eq.qvec ? { qvec: eq.qvec, emb: getEmb() } : null);
       if (followUp) meta.followUp = true;
       meta.mode = mode;
       meta.challenge = rq.challenge;
       if (!picked.length) {
-        meta.outcome = 'no-match';
-        return send(200, { ok: true, code: 'ok', covered: false, answer: rq.challenge ? MSG.challengeNotCovered : MSG.noMatch, sources: [], handbookUrl: HANDBOOK_URL, truncated: false, indexBuilt: idx.builtAt });
+        meta.outcome = onTopic ? 'no-match' : 'declined'; if (!onTopic) meta.guard = 'nothing-found';
+        return send(200, { ok: true, code: 'ok', covered: false, answer: !onTopic ? MSG.refuse : rq.challenge ? MSG.challengeNotCovered : MSG.noMatch, sources: [], handbookUrl: HANDBOOK_URL, truncated: false, indexBuilt: idx.builtAt });
       }
 
       const up = await callUpstream('/api/chat', {
@@ -611,7 +739,7 @@ function makeHandler({ db, admin, setCorsHeaders, isAllowedOrigin, getSecrets, f
       const truncated = up.json.done_reason === 'length';
       meta.truncated = truncated;
       const shaped = shapeAnswer(msg.content, picked);
-      if (!shaped.covered && !rq.challenge && mode !== 'site' && chosen.top >= (followUp ? PARTIAL_MIN_SCORE_FOLLOWUP : PARTIAL_MIN_SCORE)) {
+      if (!shaped.covered && !shaped.refused && !rq.challenge && mode !== 'site' && chosen.top >= (followUp ? PARTIAL_MIN_SCORE_FOLLOWUP : PARTIAL_MIN_SCORE)) {
         // 1.4.2: the model declined, but the search found strong Handbook sections. Say so softly and link the closest ones (server-owned citations).
         const near = picked.filter((e) => e.kind !== 'site').slice(0, 3).map(sourceOf);
         if (near.length) {
@@ -620,8 +748,9 @@ function makeHandler({ db, admin, setCorsHeaders, isAllowedOrigin, getSecrets, f
         }
       }
       if (!shaped.covered) {
-        meta.outcome = 'not-covered';
-        return send(200, { ok: true, code: 'ok', covered: false, answer: rq.challenge ? MSG.challengeNotCovered : (mode === 'site' ? MSG.siteNotCovered : MSG.notCovered), sources: [], handbookUrl: HANDBOOK_URL, truncated: false, indexBuilt: idx.builtAt });
+        const refuse = shaped.refused || !onTopic;
+        meta.outcome = refuse ? 'declined' : 'not-covered'; if (refuse) meta.guard = shaped.refused ? 'model' : 'nothing-found';
+        return send(200, { ok: true, code: 'ok', covered: false, answer: refuse ? MSG.refuse : rq.challenge ? MSG.challengeNotCovered : (mode === 'site' ? MSG.siteNotCovered : MSG.notCovered), sources: [], handbookUrl: HANDBOOK_URL, truncated: false, indexBuilt: idx.builtAt });
       }
       meta.outcome = 'ok';
       return send(200, { ok: true, code: 'ok', covered: true, answer: shaped.answer, sources: shaped.sources, handbookUrl: HANDBOOK_URL, truncated, indexBuilt: idx.builtAt });
@@ -633,6 +762,6 @@ function makeHandler({ db, admin, setCorsHeaders, isAllowedOrigin, getSecrets, f
 }
 
 module.exports = {
-  makeHandler, isChallenge, retrievalQuery, isFollowUp, followUpSections, selectContext, buildMessages, retrieveScored, PARTIAL_MIN_SCORE, PARTIAL_MIN_SCORE_FOLLOWUP, buildIndex, buildSiteIndex, retrieve, choose, shapeAnswer, classifyUpstream, parseConfig, isAllowed, resolveLeader, cleanHistory, phoneVariants,
+  makeHandler, isChallenge, retrievalQuery, embedQueryText, parseEmbeddings, embedRanking, retrieveHybrid, COS_FLOOR, RRF_K, EMBED_MODEL, isFollowUp, followUpSections, selectContext, buildMessages, retrieveScored, PARTIAL_MIN_SCORE, PARTIAL_MIN_SCORE_FOLLOWUP, buildIndex, buildSiteIndex, retrieve, choose, shapeAnswer, classifyUpstream, parseConfig, isAllowed, resolveLeader, cleanHistory, phoneVariants,
   SYSTEM_PROMPT, MSG, MODEL, UPSTREAM_BASE, NUM_PREDICT, UPSTREAM_TIMEOUT_MS, DEFAULT_SEATS, DEFAULT_LIMITS, LIMITS_COLLECTION
 };

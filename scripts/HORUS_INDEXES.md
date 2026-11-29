@@ -36,3 +36,14 @@ Both live in `BW_Home/functions/` (the functions bundle). Never copy them under 
 
 ## Retrieval note (functions 1.4.2)
 No index rebuild is needed for 1.4.2: word families, stop words, fillers, IDF-weighted coverage and follow-up expansion are applied in `functions/handbookAssistant.js` when the index loads and when a question arrives. The JSON files are unchanged.
+
+## 3. Section embeddings (functions 1.4.4): `functions/handbook-embeddings.{json,f32}`
+- One 768-dim normalized float32 vector per Handbook section (embeddinggemma), in the same order as `handbook-index.json`. Rebuild after EVERY Handbook index rebuild; a set whose `indexBuiltAt` differs from the index is ignored (the function silently runs lexical-only).
+- Build (needs a local Ollama with `embeddinggemma`; about 8 s):
+  `cd ~/Documents/0Church/Blackstone_Ward/zzWeb/BW_Home && node scripts/build-handbook-embeddings.cjs` (options `--model`, `--ollama http://localhost:11434`, `--out`).
+- Then `cd ../BW_Platform && node --test tests/30-handbook-assistant.test.js` (checks count, dim, builtAt match).
+- Run time: only the question is embedded, through the same Cloudflare Access upstream (`/api/embed`). Mac mini needs `embeddinggemma` pulled.
+
+## 4. Safeguards and courtesies (functions 1.4.4): `functions/handbookGuard.js`
+- Server-side only. Holds the profanity / explicit / jailbreak / off-topic lists, the Church-vocabulary list and the courtesy replies. Never copy it into any `public/` folder. Do not paste its lists into chat or reports (counts are in `COUNTS`).
+- To change a list or a reply, edit that file and run the test file. Refusal sentence: `MSG.refuse` in `handbookAssistant.js`.
