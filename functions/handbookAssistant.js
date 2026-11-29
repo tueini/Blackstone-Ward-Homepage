@@ -1,4 +1,5 @@
 'use strict';
+// Home functions 1.4.3 (2026-11-28, Duane Option A via Joe 7:54 PM ET): raise context to 8 sections / 8000 chars and num_ctx 8192. No other retrieval changes.
 // Home functions 1.4.2 (2026-11-27, Duane t644u 12:18 AM ET): follow-up retrieval fix. Word families (baptize/baptizing/baptized/baptism, child/children, approve/approved),
 // he/she stop words and conversational fillers, IDF-weighted coverage, follow-ups search with the earlier question and keep its sections plus siblings,
 // and a soft partial reply (with links) when the model declines on a strong match. Nothing new is logged or stored.
@@ -26,7 +27,7 @@ const UPSTREAM_BASE = 'https://ai.blackstoneward.org';
 const UPSTREAM_TIMEOUT_MS = 50000; // function timeoutSeconds is 60; was 45000 in 1.4.0
 const STATUS_TIMEOUT_MS = 8000;
 const NUM_PREDICT = 500; // was 300 in 1.4.0
-const NUM_CTX = 6144; // was 4096 in 1.4.0 (longer excerpts, questions, history and answers)
+const NUM_CTX = 8192; // was 6144 in 1.4.2 (8 sections / ~8K excerpt chars + prompt + 500-token answer; safe on the 16 GB mini)
 const CONFIG_PATH = ['handbook_assistant_config', 'main'];
 const LIMITS_COLLECTION = 'handbook_assistant_limits';
 const LEADERS_COLLECTION = 'ward_leaders';
@@ -38,8 +39,8 @@ const Q_MAX = 1200; // was 600 in 1.4.0
 const HIST_MAX_ITEMS = 6;
 const HIST_ITEM_MAX = 3000; // was 1500 in 1.4.0
 const HIST_TOTAL_MAX = 6000; // was 3500 in 1.4.0
-const TOP_K = 4;
-const CONTEXT_MAX_CHARS = 4200; // was 2400 in 1.4.0 (excerpts are now up to ~2200 chars for list sections)
+const TOP_K = 8; // was 4 in 1.4.2
+const CONTEXT_MAX_CHARS = 8000; // was 4200 in 1.4.2 (~8K section text, Option A; excerpts remain up to ~2200 chars)
 // 1.4.2: when the model declines but the Handbook search was strong, link the closest sections instead of a flat refusal.
 // Off-topic questions can still match a few common words (scores up to ~10), so a fresh question needs a high score; a follow-up (topic already set) a lower one.
 const PARTIAL_MIN_SCORE = 10;
@@ -237,7 +238,7 @@ function choose(hbIndex, hubIndex, question, extra = '') {
   const [first, second] = hubFirst ? [hub, hb] : [hb, hub];
   const firstTop = hubFirst ? hubTop : hbTop;
   const secondTop = hubFirst ? hbTop : hubTop;
-  const picked = first.slice(0, 3).map((x) => x.e);
+  const picked = first.slice(0, 8).map((x) => x.e); // was 3 in 1.4.2; matches the 8-section budget
   let mode = hubFirst ? 'site' : 'handbook';
   if (second.length && secondTop >= 0.6 * firstTop) { picked.push(...second.slice(0, 2).map((x) => x.e)); mode = 'both'; }
   let chars = 0;
@@ -261,7 +262,7 @@ function isFollowUp(question, prevQuestion) {
   const overlap = q.filter((g) => g.some((t) => p.has(t))).length;
   return overlap > 0 || DEPENDENT_RE.test(question);
 }
-const FOLLOWUP_MAX_ENTRIES = 6;
+const FOLLOWUP_MAX_ENTRIES = 8; // was 6 in 1.4.2
 function followUpSections(idx, question, prevQuestion, prevAnswer, base) {
   const have = new Set(base.map((e) => e.section));
   const out = [];
