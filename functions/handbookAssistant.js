@@ -8,6 +8,8 @@
 // Home functions 1.4.2 (2026-11-27, Duane t644u 12:18 AM ET): follow-up retrieval fix. Word families (baptize/baptizing/baptized/baptism, child/children, approve/approved),
 // he/she stop words and conversational fillers, IDF-weighted coverage, follow-ups search with the earlier question and keep its sections plus siblings,
 // and a soft partial reply (with links) when the model declines on a strong match. Nothing new is logged or stored.
+// Home functions 1.4.7 (2026-11-29, Duane [pt755u]): resolveLeader also accepts a personal-password ('pw_<leaderId>', claim pw = 1) session so Horus works under
+// Bishopric Hub basic access. Same leader lookup and seat check as before; nothing new is logged or stored.
 // Home functions 1.4.1 (2026-11-27, Duane t631u 11:44 PM ET + t632u 11:47 PM ET): fuller list-aware Handbook excerpts, a correction/challenge
 // is re-searched (not refused again), longer questions (1200 chars) and answers (500 tokens). Nothing new is logged or stored.
 // Home functions 1.4.0 (2026-11-27, Duane go-ahead 10:20 PM ET; 10:30 PM ET: named Horus; 10:34 PM ET: site help for all
@@ -15,8 +17,8 @@
 // blackstoneward.org and every hub (site-help-index.json, per hub). Index refresh: scripts/HORUS_INDEXES.md.
 // Browser (signed-in General Bishopric) -> this function -> Cloudflare Access (service token) -> tunnel bw-ai -> Ollama.
 // - Auth: Firebase ID token (revocation checked) resolved to an active ward_leaders record the same way the Firestore
-//   rules do (passkey custom-token uid, or a text-message session bound by leader_sessions/{uid}); a personal-password
-//   ('pw_') session alone never counts, as in the Bishopric Hub. Who may use it comes from the config doc
+//   rules do (passkey custom-token uid, a text-message session bound by leader_sessions/{uid}, or, since 1.4.7, a personal-password
+//   'pw_<leaderId>' session with claim pw = 1: Bishopric Hub basic access). Who may use it comes from the config doc
 //   handbook_assistant_config/main (missing doc = disabled): mode 'seats' (rcCodes, default the five General Bishopric
 //   seats RC2-RC6, same as cpSeats()) or 'leaderIds' (an allow-list), so Duane can widen it without a code change.
 // - Rate limits: hashed-key counters in handbook_assistant_limits (count + expireAt only; no text, uid or IP).
@@ -543,13 +545,19 @@ function isAllowed(cfg, leader) {
   return leader.rcCodes.some((c) => cfg.allowRcCodes.includes(c));
 }
 
-// Same session model as the Firestore rules (bwPasskeyLeader / bwPhoneLeader). 'pw_' never counts (Bishopric Hub rule).
+// Same session model as the Firestore rules (bwPasskeyLeader / bwPhoneLeader). Functions 1.4.7 (Duane 2026-11-29 [pt755u]): a personal-password
+// session also counts (Bishopric Hub basic access): a custom token minted by passkeyApi /password/login, uid 'pw_<leaderId>' with claim pw = 1.
+// The leader is then looked up and checked exactly like the others (active record, seat in the config), so it is still only an active leader.
 async function resolveLeader(db, token) {
   const uid = String(token.uid || '');
   const provider = (token.firebase && token.firebase.sign_in_provider) || '';
-  if (!uid || uid.startsWith('pw_') || token.pw) return null;
+  if (!uid) return null;
+  const isPwSession = provider === 'custom' && token.pw === 1 && /^pw_[A-Za-z0-9_-]{1,125}$/.test(uid);
+  if (uid.startsWith('pw_') && !isPwSession) return null; // a pw_ uid without the server-minted claim never counts
+  if (!isPwSession && token.pw) return null;
   let leaderId = '';
-  if (provider === 'custom') leaderId = uid;
+  if (isPwSession) leaderId = uid.slice(3);
+  else if (provider === 'custom') leaderId = uid;
   else if (provider === 'phone' && /^\+1\d{10}$/.test(String(token.phone_number || ''))) {
     const s = await db.collection(SESSIONS_COLLECTION).doc(uid).get();
     leaderId = s.exists ? String((s.data() || {}).leaderId || '') : '';
