@@ -1,4 +1,4 @@
-# Horus RAG indexes (Home functions 1.4.6, 2026-11-29; first built 1.4.1, 2026-11-27)
+# Horus RAG indexes (Home functions 1.4.8, 2026-11-30; first built 1.4.1, 2026-11-27)
 
 Horus (`functions/handbookAssistant.js`) answers only from two PRIVATE indexes bundled with the function.
 Both live in `BW_Home/functions/` (the functions bundle). Never copy them under any `public/` folder.
@@ -19,9 +19,10 @@ Both live in `BW_Home/functions/` (the functions bundle). Never copy them under 
   no names, phones, emails, ids or Firestore content.
 - One block per hub in `hubs[]`: `hub` (key), `code` (id prefix), `name`, `baseUrl` (must be
   `https://…blackstoneward.org`, otherwise the whole block is ignored), `version` (hub version the text matches), `entries[]`.
-- Entry: `id` = `<CODE>-<n>` (never reuse a number), `title`, `path` (page path on that hub), `text` (<= 600 chars).
+- Entry: `id` = `<CODE>-<n>` (never reuse a number), `title`, `path` (page path on that hub), `text` (short blurbs <= 600 characters; tutorial entries may be up to 1500 characters).
   Bish entries also carry `tab` and optional `anchor`, so the Bish UI opens the tab instead of a link.
-- Current hubs: `bish` (BISH-), `home` (HOME-), `youth` (YOUTH-), `auction` (AUCT-).
+  Tutorial entries may also include `slug`, `keywords`, `hub`, `url`, and `hash`.
+- Current hubs: `bish` (BISH-; ids BISH-1–21 except retired BISH-9, plus tutorials BISH-22–41), `home` (HOME-; HOME-1–8 plus tutorials HOME-9–17), `youth` (YOUTH-; YOUTH-1–3 plus tutorials YOUTH-4–17), `auction` (AUCT-1–4; auction tutorials left out of 1.4.8).
 - Add a hub: append a block, e.g.
   `{ "hub": "music", "code": "MUSIC", "name": "...", "baseUrl": "https://music.blackstoneward.org", "version": "x.y.z", "entries": [ ... ] }`
   The server and UI need no change (UI links open only `https://*.blackstoneward.org`).
