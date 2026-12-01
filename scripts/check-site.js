@@ -72,4 +72,15 @@ for (const relHtml of ['index.html', 'td/index.html', 'music/index.html', 'calen
   const adminApp = fs.readFileSync(path.join(publicDir, 'admin/admin-app.js'), 'utf8');
   assert.ok(adminApp.includes(`from "../js/permissions/access.js?v=${manifest.version}"`), 'Permissions module URL must match the release version');
 }
+// v1.2.98 (CHU-27): both public Youth Hub links must point at youth.blackstoneward.org (not the homepage).
+{
+  const youthLinks = [...html.matchAll(/<a\b([^>]*)\bdata-youth-link\b([^>]*)>/g)].map(m => m[0]);
+  assert.equal(youthLinks.length, 2, 'Expected two data-youth-link anchors on the homepage');
+  for (const tag of youthLinks) {
+    assert.match(tag, /href="https:\/\/youth\.blackstoneward\.org\/"/, `Youth Hub link must go to youth.blackstoneward.org: ${tag}`);
+  }
+  assert.ok(html.includes('Visit the Youth Hub'), 'Visit the Youth Hub button is present');
+  assert.equal(data.youth?.ready, true);
+  assert.equal(data.youth?.futureUrl, 'https://youth.blackstoneward.org/');
+}
 console.log('Site integrity, public content, asset links, hosting scope and vendored permissions verified.');
