@@ -1,6 +1,6 @@
 {
-  "builtAt": "2026-11-30T19:39:22-05:00",
-  "source": "Written by hand from each hub's public HTML/JS (Bish 1.3.17, Home 1.2.97, Youth 7.19.15, Auction 1.15.13). 2026-11-30: approved Bish, Home, and Youth tutorials appended with continued ids (BISH-22–41, HOME-9–17, YOUTH-4–17); BISH-9 stays retired; Auction tutorials left out (hub remains the existing short AUCT-1–4 entries). No member data, names, phones or emails. 2026-11-30 1.4.9: BISH-30 and BISH-38 updated for Bish 1.3.33 Basic/Advanced access. YOUTH-14 left unchanged until Youth 7.19.16 (CHU-26) ships. 2026-11-30 1.4.10: BISH-19/20/25/34 and YOUTH-4/14 updated to match live Bish 1.3.33 and Youth 7.19.17. YOUTH-6 left unchanged (Birthdays still hidden for Teachers). Auction unchanged.",
+  "builtAt": "2026-11-30T19:54:22-05:00",
+  "source": "Written by hand from each hub's public HTML/JS (Bish 1.3.33, Home 1.2.98, Youth 7.19.17, Auction 1.15.13). 2026-11-30: approved Bish, Home, and Youth tutorials appended with continued ids (BISH-22–41, HOME-9–17, YOUTH-4–17); BISH-9 stays retired; Auction tutorials left out (hub remains the existing short AUCT-1–4 entries). No member data, names, phones or emails. 2026-11-30 1.4.9: BISH-30 and BISH-38 updated for Bish 1.3.33 Basic/Advanced access. YOUTH-14 left unchanged until Youth 7.19.16 (CHU-26) ships. 2026-11-30 1.4.10: BISH-19/20/25/34 and YOUTH-4/14 updated to match live Bish 1.3.33 and Youth 7.19.17. YOUTH-6 left unchanged (Birthdays still hidden for Teachers). Auction unchanged. 2026-11-30 1.4.11: moved the Basic Access note near the top of BISH-20 and BISH-30 so generic Horus how-to answers mention that a password sign-in can use Horus. Hub version fields updated to live Bish 1.3.33, Home 1.2.98, Youth 7.19.17; Auction left at live 1.15.13.",
   "note": "Private Horus site-help index (blackstoneward.org and all hubs). Functions bundle only; never host publicly. Add a hub by appending a hubs[] block; ids are <HUBCODE>-<n> and are never reused. Tutorial entries may include slug, keywords, hub, url, and hash; text may be up to 1500 characters.",
   "hubs": [
     {
@@ -8,7 +8,7 @@
       "code": "BISH",
       "name": "Bishopric Hub",
       "baseUrl": "https://bish.blackstoneward.org",
-      "version": "1.3.17",
+      "version": "1.3.33",
       "entries": [
         {
           "id": "BISH-1",
@@ -160,7 +160,7 @@
           "tab": "sacrament",
           "anchor": "horus-launcher",
           "path": "/",
-          "text": "Horus • Website Guide is the assistant button at the top right of the Bishopric Workspace (a floating Horus head appears when you scroll down). Ask me about the General Handbook, or how to use features on blackstoneward.org. I am a local AI model, hosted locally, not in the cloud, so queries remain private to our ward. Answers cite the Handbook section or link to the page or tab. Use the Sound button in its window to turn the sounds on or off. A password sign-in is Basic Access and can still use Horus, the Callings Planner, and a clerk hand-off."
+          "text": "Horus • Website Guide is the assistant button at the top right of the Bishopric Workspace (a floating Horus head appears when you scroll down). A password sign-in is Basic Access and can still use Horus, the Callings Planner, and a clerk hand-off. Ask me about the General Handbook, or how to use features on blackstoneward.org. I am a local AI model, hosted locally, not in the cloud, so queries remain private to our ward. Answers cite the Handbook section or link to the page or tab. Use the Sound button in its window to turn the sounds on or off."
         },
         {
           "id": "BISH-21",
@@ -433,7 +433,7 @@
             "down",
             "answers"
           ],
-          "text": "**Where:** **Bishopric Workspace** bar (top right). A floating Horus head also appears when you scroll down.\n\n**Horus • Website Guide** answers General Handbook questions and how to find or use features of blackstoneward.org and its hubs. The line under the title is: *Get help with General Handbook & how to find or use the features of blackstoneward.org*.\n\nType a question (for example, e.g. How old must a young man be to be ordained a deacon?) and click **Ask Horus**. Your question and his answer appear as separate cards. Handbook answers cite their section; site-help answers can open the matching tab. **Sound on** / **Sound off** controls the send and reply sounds (that preference is remembered). **Clear conversation** or reloading starts a fresh chat. Close with **×**.\n\n**Who has access:** Horus is available after a bishopric sign-in with a password, Touch ID, or a text code, if the assistant settings allow your record (by default, the General Bishopric). A password session shows a **Basic Access** badge and can use Horus, the Callings Planner, and a clerk hand-off. **Unlock advanced access** (Touch ID or a text code) switches the badge to **Advanced Access**.\n\n**Tips:** Do not type names, interview notes, tithing details, or other private information. Conversations are not saved. Answers can take 10 to 40 seconds. If he misses something, ask him to check the Handbook again and point to the section.",
+          "text": "**Where:** **Bishopric Workspace** bar (top right). A floating Horus head also appears when you scroll down.\n\nA password sign-in (**Basic Access**) can still use Horus.\n\n**Horus • Website Guide** answers General Handbook questions and how to find or use features of blackstoneward.org and its hubs. The line under the title is: *Get help with General Handbook & how to find or use the features of blackstoneward.org*.\n\nType a question (for example, e.g. How old must a young man be to be ordained a deacon?) and click **Ask Horus**. Your question and his answer appear as separate cards. Handbook answers cite their section; site-help answers can open the matching tab. **Sound on** / **Sound off** controls the send and reply sounds (that preference is remembered). **Clear conversation** or reloading starts a fresh chat. Close with **×**.\n\n**Who has access:** Horus is available after a bishopric sign-in with a password, Touch ID, or a text code, if the assistant settings allow your record (by default, the General Bishopric). A password session shows a **Basic Access** badge and can use Horus, the Callings Planner, and a clerk hand-off. **Unlock advanced access** (Touch ID or a text code) switches the badge to **Advanced Access**.\n\n**Tips:** Do not type names, interview notes, tithing details, or other private information. Conversations are not saved. Answers can take 10 to 40 seconds. If he misses something, ask him to check the Handbook again and point to the section.",
           "path": "/",
           "tab": "sacrament",
           "anchor": "horus-launcher",
@@ -777,7 +777,7 @@
       "code": "HOME",
       "name": "Ward Home (blackstoneward.org)",
       "baseUrl": "https://blackstoneward.org",
-      "version": "1.2.97",
+      "version": "1.2.98",
       "entries": [
         {
           "id": "HOME-1",
@@ -1083,7 +1083,7 @@
       "code": "YOUTH",
       "name": "Youth Hub",
       "baseUrl": "https://youth.blackstoneward.org",
-      "version": "7.19.15",
+      "version": "7.19.17",
       "entries": [
         {
           "id": "YOUTH-1",
