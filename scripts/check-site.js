@@ -82,5 +82,6 @@ for (const relHtml of ['index.html', 'td/index.html', 'music/index.html', 'calen
   assert.ok(html.includes('Visit the Youth Hub'), 'Visit the Youth Hub button is present');
   assert.equal(data.youth?.ready, true);
   assert.equal(data.youth?.futureUrl, 'https://youth.blackstoneward.org/');
+  assert.equal(data.youth?.currentUrl, 'https://youth.blackstoneward.org/'); // v1.2.99 CHU-28
 }
 console.log('Site integrity, public content, asset links, hosting scope and vendored permissions verified.');
