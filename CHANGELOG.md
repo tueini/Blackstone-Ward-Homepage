@@ -1,5 +1,10 @@
 # Blackstone Ward homepage changelog
 
+## Functions 1.4.12 — November 30, 2026 (LOCAL ONLY, Code Complete; not deployed; Duane t786u "go ahead and fix these both"). Previous live function is 1.4.11 (revision `handbookassistant-00012-dah`, tag `v1.4.11`, 9:25:39 PM ET).
+- **Site-help hub versions only:** updated to the live hosting versions: Bish 1.3.35, Home 1.2.99, Youth 7.19.18. Auction left at confirmed live 1.15.13. Entry texts, Handbook index, and embeddings were not changed.
+- Files: `functions/site-help-index.json` (hub `version` fields only), `functions/package.json` 1.4.11 -> 1.4.12, `CHANGELOG.md`, `PROJECT_STATE.md`. Deploy only after "approve function": `firebase deploy --only functions:handbookAssistant --project blackstoneward-b861c` from clean main. Rollback after a future deploy: traffic to `handbookassistant-00012-dah` (1.4.11, tag `v1.4.11`).
+- Tests: `BW_Platform` 0.7.35 `tests/30-handbook-assistant.test.js` (1.4.12 pin and live hub versions); test 35 pin 1.4.12. Code Complete. Awaiting "approve function".
+
 ## 1.2.99 — November 30, 2026 (PRODUCTION 10:43:18 PM ET on blackstoneward.org; Duane t785u "push to live")
 - **ward.json `youth.currentUrl`:** now `https://youth.blackstoneward.org/` (was `https://blackstoneward.org/`). `youth.futureUrl` was already the Youth Hub. `scripts/check-site.js` asserts both. The 1.2.98 HTML `data-youth-link` hrefs were already correct; this stops `youthURL()` from pointing at the homepage if `ready` were ever false.
 - Files: `public/data/ward.json`, version sync to 1.2.99, `scripts/check-site.js`. Backup `zzWeb/.bw_home_1.2.99_20261130/`.
