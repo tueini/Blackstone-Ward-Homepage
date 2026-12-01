@@ -1,5 +1,9 @@
 # Blackstone Ward homepage changelog
 
+## 1.2.99 — November 30, 2026 (LOCAL ONLY, Code Complete; not staged or deployed; Duane t783u / CHU-28 item 2)
+- **ward.json `youth.currentUrl`:** now `https://youth.blackstoneward.org/` (was `https://blackstoneward.org/`). `youth.futureUrl` was already the Youth Hub. `scripts/check-site.js` asserts both. The 1.2.98 HTML `data-youth-link` hrefs were already correct; this stops `youthURL()` from pointing at the homepage if `ready` were ever false.
+- Files: `public/data/ward.json`, version sync to 1.2.99, `scripts/check-site.js`. Functions unchanged (1.4.11 remains Code Complete, not deployed). Backup `zzWeb/.bw_home_1.2.99_20261130/`. Awaiting deployment approval.
+
 ## Functions 1.4.11 — November 30, 2026 (Duane t782u "Fix all outstanding updates"; branch `chuck/2026-11-30-site-help-1411` from origin/main `8bd80e3` / live 1.4.10; worktree `BW_Home_wt_1411`). Previous live function is 1.4.10 (revision `handbookassistant-00011-zaw`, main 11af4f2 / docs 8bd80e3, 7:41:28 PM ET). Home production is 1.2.98. Bish production is 1.3.33. Youth production is 7.19.17. Not deployed; awaiting "approve function".
 - **Site-help only:** Moved the Basic Access note near the top of BISH-20 (kept the approved empty-state sentences) and BISH-30 so a generic "How do I use Horus?" answer mentions that a password sign-in can use Horus. Hub version fields updated to the live versions: Bish 1.3.33, Home 1.2.98, Youth 7.19.17; Auction left at confirmed live 1.15.13. `builtAt` 2026-11-30T19:54:22-05:00. Handbook index and embeddings unchanged. Auction entry texts were not touched.
 - Files: `functions/site-help-index.json`, `functions/package.json` 1.4.10 -> 1.4.11, `CHANGELOG.md`, `PROJECT_STATE.md`. Deploy only after "approve function": `--only functions:handbookAssistant --project blackstoneward-b861c` from clean main. Rollback after a future deploy: traffic to `handbookassistant-00011-zaw` (1.4.10, tag `v1.4.10`).

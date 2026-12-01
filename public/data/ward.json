@@ -1,5 +1,5 @@
 {
-  "version": "1.2.98",
+  "version": "1.2.99",
   "season": "auto",
   "wardName": "Blackstone Ward",
   "stakeName": "Blackstone Valley Massachusetts Stake",
@@ -38,7 +38,7 @@
   },
   "youth": {
     "ready": true,
-    "currentUrl": "https://blackstoneward.org/",
+    "currentUrl": "https://youth.blackstoneward.org/",
     "futureUrl": "https://youth.blackstoneward.org/"
   },
   "organizations": {
@@ -85,7 +85,7 @@
       "published": true,
       "body": "See all 4 Sessions of October 2026 General Conference video recordings",
       "url": "https://www.churchofjesuschrist.org/study/general-conference/2026/10?lang=eng",
-      "linkLabel": "here →"
+      "linkLabel": "here \u2192"
     }
   ]
 }
