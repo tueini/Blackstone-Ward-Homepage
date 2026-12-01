@@ -34,7 +34,24 @@ These standing rules are derived directly from `AG_Best_Practices.md` and govern
 - **Authenticated Push**: GitHub authentication is securely handled via the system-authenticated GitHub CLI (`gh`) and macOS Keychain on this machine.
 - **Direct Push**: When instructed to push to GitHub (e.g., *"commit and push to GitHub"*), the agent stages, commits with the synchronized version number, and pushes directly to `origin main` on `https://github.com/tueini/Blackstone-Ward-Homepage`.
 - **Zero Air Gap Required**: No manual Personal Access Tokens or external terminal operations are required from the human operator.
+- **Release Order governs push timing**: The "Release Order (locked, Duane 2026-11-27)" section below governs when a push happens. When Duane approves staging ("Approved" or "looks good"), that approval also covers committing and pushing to GitHub — commit and push right away, with no extra prompt. Do not wait for a separate "push" instruction. The safety rules in this section (authenticated `gh` push to the hub's existing remote and branch) still apply.
 
+
+## Release Order (locked, Duane 2026-11-27)
+1. Work locally on the laptop, in the zzWeb/<hub> folder. Stop at "Code Complete. Awaiting deployment approval."
+2. Staging: after Duane approves, deploy with `--only hosting:staging` (one hub, version bump, CHANGELOG.md and PROJECT_STATE.md). Duane tests it.
+3. GitHub: when Duane approves staging ("Approved" or "looks good"), that approval also covers committing and pushing to GitHub. Commit and push right away, with no extra prompt. Then confirm to Duane in one line: "Pushed <repo> <branch> @ <short hash>". Use the hub's existing remote and branch. Where a hub uses a branch plus PR flow, push the branch and open or update the PR yourself with `gh`. Merge to main right away per "Merging to main" below.
+
+### Merging to main (locked, Duane 2026-11-28)
+- main = production truth. Production deploys only from main.
+- Feature work happens on a branch (e.g. the Handbook build); small fixes may commit straight to main after Duane approves staging.
+- Duane's staging approval ("Approved" / "looks good") is also the merge approval: push the branch, open/update the PR with gh, and merge to main right away, no extra prompt. Confirm in one line: "Merged <branch> → main @ <short hash>".
+- Only merge exactly what Duane tested on staging. If main moved since, rebase/merge main into the branch and re-stage before merging.
+- Before production: main clean and matching GitHub; tag each production release with its version (e.g. v1.4.2) for easy rollback.
+- Never force-push main; don't delete a branch until it's merged.
+
+4. Production: only after Duane separately approves it. Before deploying, automatically check that `git status` is clean and that local HEAD matches the pushed remote. If either check fails, push first or stop and tell Duane. Never deploy production code that isn't on GitHub. Always use `--only hosting:<target>`.
+5. Mac mini mirror: (placeholder, to be added later)
 
 ## Placeholder / Hint Text Consistency (standing rule, Duane, 2026-11-23 12:13 AM ET)
 - When editing placeholder or hint text in form fields, keep the example pattern already used in this hub or across hubs. Do not replace specific example names (such as "e.g. Mahonri Moriancumer") with generic text, or generic text with specific names, unless Duane explicitly asks.
