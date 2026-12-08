@@ -1,4 +1,7 @@
 'use strict';
+// Home functions 1.4.13 (2026-12-07, Duane [pt875u] "I approve your plan on all fronts"): Horus moves to gemma4:31b-mlx on the new 64 GB Mac mini, with a bigger context
+// (16 sections / 16000 excerpt chars, num_ctx 16384, answers up to 800 tokens). Chosen on the 36-question eval set (tests/eval/horus-handbook-eval.json): expected section
+// cited 26/31 vs 16/31 for 1.4.12, median ~15 s on the mini. Retrieval, prompt, guards and answer shaping are unchanged. Nothing new is logged or stored.
 // Home functions 1.4.4 (2026-11-28, Duane Option B "yes please" via Joe 8:07 PM ET): hybrid Handbook retrieval. The lexical scorer is unchanged; embeddinggemma
 // section embeddings (precomputed into functions/handbook-embeddings.{json,f32}) are fused with it by reciprocal rank fusion; a section found only by embeddings
 // must reach cosine 0.35. Only the QUESTION is embedded at run time; if that fails the request is answered lexical-only (no error). Nothing new is logged or stored.
@@ -32,12 +35,12 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { screenQuestion, hasDomainTerm, courtesyReply } = require('./handbookGuard');
 
-const MODEL = 'gemma4:12b-mlx';
+const MODEL = 'gemma4:31b-mlx'; // was gemma4:12b-mlx through 1.4.12
 const UPSTREAM_BASE = 'https://ai.blackstoneward.org';
 const UPSTREAM_TIMEOUT_MS = 50000; // function timeoutSeconds is 60; was 45000 in 1.4.0
 const STATUS_TIMEOUT_MS = 8000;
-const NUM_PREDICT = 500; // was 300 in 1.4.0
-const NUM_CTX = 8192; // was 6144 in 1.4.2 (8 sections / ~8K excerpt chars + prompt + 500-token answer; safe on the 16 GB mini)
+const NUM_PREDICT = 800; // was 300 in 1.4.0, 500 in 1.4.1-1.4.12
+const NUM_CTX = 16384; // was 6144 in 1.4.2, 8192 in 1.4.3-1.4.12 (16 sections / ~16K excerpt chars + prompt + history + 800-token answer; 1.4.13: 64 GB mini)
 const CONFIG_PATH = ['handbook_assistant_config', 'main'];
 const LIMITS_COLLECTION = 'handbook_assistant_limits';
 const LEADERS_COLLECTION = 'ward_leaders';
@@ -49,8 +52,8 @@ const Q_MAX = 1200; // was 600 in 1.4.0
 const HIST_MAX_ITEMS = 6;
 const HIST_ITEM_MAX = 3000; // was 1500 in 1.4.0
 const HIST_TOTAL_MAX = 6000; // was 3500 in 1.4.0
-const TOP_K = 8; // was 4 in 1.4.2
-const CONTEXT_MAX_CHARS = 8000; // was 4200 in 1.4.2 (~8K section text, Option A; excerpts remain up to ~2200 chars)
+const TOP_K = 16; // was 4 in 1.4.2, 8 in 1.4.3-1.4.12
+const CONTEXT_MAX_CHARS = 16000; // was 4200 in 1.4.2, 8000 in 1.4.3-1.4.12 (excerpts remain up to ~2200 chars)
 // 1.4.4: hybrid retrieval (lexical + embeddings).
 const EMBED_MODEL = 'embeddinggemma';
 const EMBED_QUERY_PREFIX = 'task: question answering | query: ';
@@ -373,7 +376,7 @@ function isFollowUp(question, prevQuestion) {
   const overlap = q.filter((g) => g.some((t) => altTokens(t).every((w) => p.has(w)))).length;
   return overlap > 0 || DEPENDENT_RE.test(question);
 }
-const FOLLOWUP_MAX_ENTRIES = 8; // was 6 in 1.4.2
+const FOLLOWUP_MAX_ENTRIES = 16; // was 6 in 1.4.2, 8 in 1.4.3-1.4.12 (kept equal to TOP_K)
 function followUpSections(idx, question, prevQuestion, prevAnswer, base) {
   const have = new Set(base.map((e) => e.section));
   const out = [];

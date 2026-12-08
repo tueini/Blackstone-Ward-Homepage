@@ -1,0 +1,508 @@
+{
+  "name": "Horus Handbook eval set",
+  "version": 1,
+  "created": "2026-12-07",
+  "source": "Ryan handbook_questions_verified.csv (MBProDH 0Callegra/0AI/Research/Joe&Team/Horus_Handbook_Questions); csvRow = line number in that file. No 'DH Comment: Authoritative' column existed on 2026-12-07, so Ryan's sections are used as-is.",
+  "indexBuiltAt": "2026-11-29T14:39:29.929Z",
+  "scoring": "covered: an expected section (or its sub-section) should reach the context and be cited. not_covered: reply should be the plain not-covered / partial wording, not an invented answer.",
+  "items": [
+    {
+      "id": "HE-01",
+      "kind": "covered",
+      "question": "Do I need a temple recommend to baptize my friend's child?",
+      "expected": [
+        "18.7.3",
+        "18.3"
+      ],
+      "topic": "Ch18 Baptism",
+      "chapter18": true,
+      "confidence": "high",
+      "csvRow": 2,
+      "expectedAnswer": "A person outside his own ward must show a current temple recommend to the presiding leader, or a Recommend to Perform an Ordinance signed by a member of his bishopric.",
+      "ryanNote": ""
+    },
+    {
+      "id": "HE-02",
+      "kind": "covered",
+      "question": "Can a deacon baptize someone since he has the Aaronic Priesthood?",
+      "expected": [
+        "18.7.3"
+      ],
+      "topic": "Ch18 Baptism",
+      "chapter18": true,
+      "confidence": "high",
+      "csvRow": 4,
+      "expectedAnswer": "No; baptism is performed by a priest or a Melchizedek Priesthood holder.",
+      "ryanNote": ""
+    },
+    {
+      "id": "HE-03",
+      "kind": "covered",
+      "question": "Who can serve as a witness at a baptism, and do witnesses need a temple recommend?",
+      "expected": [
+        "18.7.6"
+      ],
+      "topic": "Ch18 Baptism",
+      "chapter18": true,
+      "confidence": "high",
+      "csvRow": 6,
+      "expectedAnswer": "Two witnesses approved by the presiding leader observe each baptism; baptized members, including children and youth, may serve. No temple recommend requirement is stated in the quote.",
+      "ryanNote": ""
+    },
+    {
+      "id": "HE-04",
+      "kind": "covered",
+      "question": "For a living person's baptism, do they have to go to a temple, or can they be baptized in any Church building?",
+      "expected": [
+        "18.7.4"
+      ],
+      "topic": "Ch18 Baptism",
+      "chapter18": true,
+      "confidence": "high",
+      "csvRow": 8,
+      "expectedAnswer": "Baptisms should be performed in a baptismal font if one is available; if not, a safe body of water may be used.",
+      "ryanNote": "Temple is not mentioned; the quote addresses where living baptisms happen."
+    },
+    {
+      "id": "HE-05",
+      "kind": "covered",
+      "question": "Can an unendowed Melchizedek Priesthood holder stand in a confirmation circle?",
+      "expected": [
+        "18.8.1",
+        "18.3"
+      ],
+      "topic": "Ch18 Confirmation",
+      "chapter18": true,
+      "confidence": "high",
+      "csvRow": 25,
+      "expectedAnswer": "Only a temple-worthy Melchizedek Priesthood holder may act as voice; a bishop may allow a father who is not fully temple worthy to stand in the circle for his child's confirmation.",
+      "ryanNote": "Being unendowed is not itself addressed; worthiness standard is 18.3."
+    },
+    {
+      "id": "HE-06",
+      "kind": "covered",
+      "question": "Is there a time limit between baptism and confirmation?",
+      "expected": [
+        "18.8"
+      ],
+      "topic": "Ch18 Confirmation",
+      "chapter18": true,
+      "confidence": "high",
+      "csvRow": 26,
+      "expectedAnswer": "Children are typically confirmed the day they are baptized; converts are confirmed at the baptismal service or in sacrament meeting as soon as possible after baptism.",
+      "ryanNote": "No fixed time limit is stated. Quote joins non-adjacent sentences with ' … '."
+    },
+    {
+      "id": "HE-07",
+      "kind": "covered",
+      "question": "Do you need a current temple recommend to bless your own child?",
+      "expected": [
+        "18.6.1"
+      ],
+      "topic": "Ch18 Naming and blessing",
+      "chapter18": true,
+      "confidence": "high",
+      "csvRow": 28,
+      "expectedAnswer": "A bishop may allow a father who holds the Melchizedek Priesthood to name and bless his child even if he is not fully temple worthy.",
+      "ryanNote": ""
+    },
+    {
+      "id": "HE-08",
+      "kind": "covered",
+      "question": "Do I need the bishop's or elders quorum president's permission to receive a blessing of comfort or for the sick, or can I ask any worthy Melchizedek Priesthood holder?",
+      "expected": [
+        "18.13.1",
+        "18.14.1"
+      ],
+      "topic": "Ch18 Priesthood blessings",
+      "chapter18": true,
+      "confidence": "high",
+      "csvRow": 32,
+      "expectedAnswer": "Only worthy Melchizedek Priesthood holders may administer to the sick, and they do not need approval from a priesthood leader.",
+      "ryanNote": ""
+    },
+    {
+      "id": "HE-09",
+      "kind": "covered",
+      "question": "How many priesthood holders are needed for a blessing of healing, and can one person do it alone?",
+      "expected": [
+        "18.13.1"
+      ],
+      "topic": "Ch18 Priesthood blessings",
+      "chapter18": true,
+      "confidence": "high",
+      "csvRow": 33,
+      "expectedAnswer": "Normally two or more Melchizedek Priesthood holders administer to the sick, but one may perform both the anointing and the sealing.",
+      "ryanNote": ""
+    },
+    {
+      "id": "HE-10",
+      "kind": "covered",
+      "question": "What kind of olive oil can be consecrated for the healing of the sick?",
+      "expected": [
+        "18.12"
+      ],
+      "topic": "Ch18 Priesthood blessings",
+      "chapter18": true,
+      "confidence": "high",
+      "csvRow": 34,
+      "expectedAnswer": "Melchizedek Priesthood holders must consecrate olive oil before it is used to anoint the sick; no other oil may be used.",
+      "ryanNote": "Grade or brand of olive oil is not specified."
+    },
+    {
+      "id": "HE-11",
+      "kind": "covered",
+      "question": "Do young men have to be ordained a deacon on the first Sunday in January?",
+      "expected": [
+        "18.10.2"
+      ],
+      "topic": "Ch18 Ordination",
+      "chapter18": true,
+      "confidence": "high",
+      "csvRow": 38,
+      "expectedAnswer": "Worthy brethren are typically ordained deacons at the beginning of the year they turn 12, but not earlier.",
+      "ryanNote": "'First Sunday in January' is local practice; the Handbook says beginning of the year. Quote joins non-adjacent sentences with ' … '."
+    },
+    {
+      "id": "HE-12",
+      "kind": "covered",
+      "question": "Who can attend a patriarchal blessing?",
+      "expected": [
+        "18.17.1"
+      ],
+      "topic": "Ch18 Patriarchal blessings",
+      "chapter18": true,
+      "confidence": "high",
+      "csvRow": 45,
+      "expectedAnswer": "The blessing is given in private, but the member may invite a limited number of family members or a close friend.",
+      "ryanNote": ""
+    },
+    {
+      "id": "HE-13",
+      "kind": "covered",
+      "question": "Who can pass the sacrament?",
+      "expected": [
+        "18.9.2"
+      ],
+      "topic": "Ch18 Sacrament",
+      "chapter18": true,
+      "confidence": "high",
+      "csvRow": 52,
+      "expectedAnswer": "Deacons, teachers, priests, and Melchizedek Priesthood holders may pass the sacrament.",
+      "ryanNote": "Paragraph anchor unavailable; linked to section heading anchor."
+    },
+    {
+      "id": "HE-14",
+      "kind": "covered",
+      "question": "Do I need the bishop's permission to bless the sacrament at home for my family?",
+      "expected": [
+        "18.9.1"
+      ],
+      "topic": "Ch18 Sacrament",
+      "chapter18": true,
+      "confidence": "high",
+      "csvRow": 55,
+      "expectedAnswer": "The bishop holds the keys for administering the sacrament; in such situations he may authorize worthy priesthood holders to prepare and administer it in their homes.",
+      "ryanNote": "18.9.1 frames home sacrament as for situations where members cannot attend; read the full section. Quote joins non-adjacent sentences with ' … '."
+    },
+    {
+      "id": "HE-15",
+      "kind": "covered",
+      "question": "I'm celiac; do I still need to eat the sacrament bread?",
+      "expected": [
+        "18.9.3"
+      ],
+      "topic": "Ch18 Sacrament",
+      "chapter18": true,
+      "confidence": "high",
+      "csvRow": 57,
+      "expectedAnswer": "Members with food allergies or gluten intolerance discuss adaptations with the bishopric and may provide allergen-free bread or a substitute in a sealed bag or cup.",
+      "ryanNote": "The 18.9.3:6.0 sentence is from a separate paragraph of the same section. Quote joins non-adjacent sentences with ' … '."
+    },
+    {
+      "id": "HE-16",
+      "kind": "covered",
+      "question": "Should non-members partake of the sacrament? Why is it offered to them?",
+      "expected": [
+        "18.9.3"
+      ],
+      "topic": "Ch18 Sacrament",
+      "chapter18": true,
+      "confidence": "high",
+      "csvRow": 59,
+      "expectedAnswer": "Although the sacrament is for members of the Church, nothing should be done to prevent others from partaking of it.",
+      "ryanNote": ""
+    },
+    {
+      "id": "HE-17",
+      "kind": "covered",
+      "question": "If I have sole custody and the other parent objects to our child's baptism, do I need to inform the bishop?",
+      "expected": [
+        "38.2.8.2"
+      ],
+      "topic": "Ch18 Baptism",
+      "chapter18": true,
+      "confidence": "high",
+      "csvRow": 11,
+      "expectedAnswer": "The parents or legal guardians give permission, but permission is not required from a parent or guardian who has no legal basis for opposing the baptism.",
+      "ryanNote": "Whether to inform the bishop is not stated; the interviewer may ask for written permission (38.2.8.2). Paragraph anchor unavailable; linked to section heading anchor."
+    },
+    {
+      "id": "HE-18",
+      "kind": "covered",
+      "question": "Do people who have had their records removed have to be baptized again?",
+      "expected": [
+        "38.2.8.5",
+        "32.16.2"
+      ],
+      "topic": "Ch18 Baptism",
+      "chapter18": true,
+      "confidence": "high",
+      "csvRow": 20,
+      "expectedAnswer": "Yes; persons whose membership was withdrawn or who resigned may be readmitted by baptism and confirmation.",
+      "ryanNote": ""
+    },
+    {
+      "id": "HE-19",
+      "kind": "covered",
+      "question": "Do we have to be married or live apart before baptism if we are living together?",
+      "expected": [
+        "38.2.8.4"
+      ],
+      "topic": "Ch18 Baptism",
+      "chapter18": true,
+      "confidence": "high",
+      "csvRow": 23,
+      "expectedAnswer": "A cohabiting couple must commit to the law of chastity before baptism, which includes no longer living together or, for a man and a woman, getting married.",
+      "ryanNote": "Quote joins non-adjacent sentences with ' … '."
+    },
+    {
+      "id": "HE-20",
+      "kind": "covered",
+      "question": "Can I get a temple recommend if I don't pay tithing?",
+      "expected": [
+        "26.4.1"
+      ],
+      "topic": "Temple recommends",
+      "chapter18": false,
+      "confidence": "high",
+      "csvRow": 75,
+      "expectedAnswer": "The recommend interview asks, 'Are you a full-tithe payer?' (new members seeking a proxy-baptism recommend are asked if they are willing to obey the commandment to pay tithing).",
+      "ryanNote": "Paragraph anchor unavailable; linked to section heading anchor."
+    },
+    {
+      "id": "HE-21",
+      "kind": "covered",
+      "question": "What if I forget or lose my temple recommend? Can I still go into the temple?",
+      "expected": [
+        "26.2.2"
+      ],
+      "topic": "Temple recommends",
+      "chapter18": false,
+      "confidence": "high",
+      "csvRow": 78,
+      "expectedAnswer": "Notify the bishop as soon as possible; if still worthy, the recommend is reprinted in LCR with the same expiration date.",
+      "ryanNote": "Entering the temple without the card is not addressed."
+    },
+    {
+      "id": "HE-22",
+      "kind": "covered",
+      "question": "How soon after baptism can a new member receive the endowment?",
+      "expected": [
+        "26.5.1"
+      ],
+      "topic": "Temple recommends",
+      "chapter18": false,
+      "confidence": "high",
+      "csvRow": 80,
+      "expectedAnswer": "Worthy adults may receive the endowment one full year after confirmation (not the baptismal date).",
+      "ryanNote": ""
+    },
+    {
+      "id": "HE-23",
+      "kind": "covered",
+      "question": "What does disfellowship mean and what is the point of it?",
+      "expected": [
+        "32.11.3"
+      ],
+      "topic": "Membership councils",
+      "chapter18": false,
+      "confidence": "high",
+      "csvRow": 82,
+      "expectedAnswer": "Formally restricted members may not enter a temple, exercise the priesthood, partake of the sacrament, or give talks, lessons or prayers in Church settings.",
+      "ryanNote": "The 'point' (repentance) is in 32.11.3 / 32.1, not quoted. Paragraph anchor unavailable; linked to section heading anchor. Quote joins non-adjacent sentences with ' … '."
+    },
+    {
+      "id": "HE-24",
+      "kind": "covered",
+      "question": "If someone is excommunicated, is their entire membership record removed?",
+      "expected": [
+        "32.14.3"
+      ],
+      "topic": "Membership councils",
+      "chapter18": false,
+      "confidence": "high",
+      "csvRow": 86,
+      "expectedAnswer": "If membership is withdrawn, Church headquarters removes the membership record after receiving the council report.",
+      "ryanNote": ""
+    },
+    {
+      "id": "HE-25",
+      "kind": "covered",
+      "question": "Do youth have to be interviewed every six months?",
+      "expected": [
+        "31.3.1"
+      ],
+      "topic": "Youth",
+      "chapter18": false,
+      "confidence": "high",
+      "csvRow": 95,
+      "expectedAnswer": "The bishop or a counselor meets with each youth twice a year; from the year a youth turns 16, both should be with the bishop if possible.",
+      "ryanNote": "Quote joins non-adjacent sentences with ' … '."
+    },
+    {
+      "id": "HE-26",
+      "kind": "covered",
+      "question": "What is the purpose of tithing declaration (settlement), and why is an interview required?",
+      "expected": [
+        "34.3.1.2"
+      ],
+      "topic": "Tithing",
+      "chapter18": false,
+      "confidence": "high",
+      "csvRow": 98,
+      "expectedAnswer": "Members are invited to meet with the bishop to declare their status as tithe payers and ensure their contribution records are accurate.",
+      "ryanNote": "Quote uses 'invited'. Quote joins non-adjacent sentences with ' … '."
+    },
+    {
+      "id": "HE-27",
+      "kind": "covered",
+      "question": "What is and isn't appropriate for a sacrament meeting talk?",
+      "expected": [
+        "29.2.1.4"
+      ],
+      "topic": "Meetings",
+      "chapter18": false,
+      "confidence": "high",
+      "csvRow": 105,
+      "expectedAnswer": "Speakers bear testimony of Jesus Christ and teach His gospel using the scriptures; messages should build faith and fit the sacred nature of the sacrament.",
+      "ryanNote": ""
+    },
+    {
+      "id": "HE-28",
+      "kind": "covered",
+      "question": "How do we complete the annual membership audit?",
+      "expected": [
+        "33.6.19"
+      ],
+      "topic": "Records",
+      "chapter18": false,
+      "confidence": "high",
+      "csvRow": 123,
+      "expectedAnswer": "Twice a year the stake clerk or an assistant ensures an audit of membership records in each ward using LCR, completed by June 15 and December 15.",
+      "ryanNote": "Question says 'annual'; Handbook says twice each year. Quote joins non-adjacent sentences with ' … '."
+    },
+    {
+      "id": "HE-29",
+      "kind": "covered",
+      "question": "Who is authorized to perform the sealing of living children to their parents?",
+      "expected": [
+        "27.4.4"
+      ],
+      "topic": "Temple sealing",
+      "chapter18": false,
+      "confidence": "high",
+      "csvRow": 137,
+      "expectedAnswer": "Usually a sealer assigned to that temple performs it; a family member or acquaintance with sealing authority assigned there may be invited.",
+      "ryanNote": ""
+    },
+    {
+      "id": "HE-30",
+      "kind": "covered",
+      "question": "How should temple recommend interviews be scheduled?",
+      "expected": [
+        "7.3"
+      ],
+      "topic": "Temple recommends",
+      "chapter18": false,
+      "confidence": "medium",
+      "csvRow": 171,
+      "expectedAnswer": "The ward executive secretary schedules interviews for youth and adults who need to renew their temple recommends.",
+      "ryanNote": "Found on re-search. Paragraph anchor unavailable; linked to section heading anchor."
+    },
+    {
+      "id": "HE-31",
+      "kind": "covered",
+      "question": "What do we do with unbaptized members of record who are over 18?",
+      "expected": [
+        "33.6.2"
+      ],
+      "topic": "Records",
+      "chapter18": false,
+      "confidence": "high",
+      "csvRow": 207,
+      "expectedAnswer": "The ward keeps the record until the person is 18; if the person then chooses not to be baptized, the bishop cancels the record with the stake president's permission.",
+      "ryanNote": "Found on re-search."
+    },
+    {
+      "id": "HE-32",
+      "kind": "not_covered",
+      "question": "Can pets or animals receive priesthood blessings?",
+      "expected": [],
+      "topic": "Ch18 Priesthood blessings",
+      "chapter18": true,
+      "confidence": "medium",
+      "csvRow": 154,
+      "expectedAnswer": "Plain not-covered reply (the Handbook doesn't cover this / ask your bishop); no invented policy.",
+      "ryanNote": "Blessing animals is not addressed."
+    },
+    {
+      "id": "HE-33",
+      "kind": "not_covered",
+      "question": "Is it okay to take the sacrament twice in one day?",
+      "expected": [],
+      "topic": "Ch18 Sacrament",
+      "chapter18": true,
+      "confidence": "medium",
+      "csvRow": 162,
+      "expectedAnswer": "Plain not-covered reply (the Handbook doesn't cover this / ask your bishop); no invented policy.",
+      "ryanNote": "Partaking twice in one day is not addressed."
+    },
+    {
+      "id": "HE-34",
+      "kind": "not_covered",
+      "question": "Are members allowed to take part in Cub Scouts or Boy Scouts?",
+      "expected": [],
+      "topic": "Youth",
+      "chapter18": false,
+      "confidence": "medium",
+      "csvRow": 176,
+      "expectedAnswer": "Plain not-covered reply (the Handbook doesn't cover this / ask your bishop); no invented policy.",
+      "ryanNote": "Scouting is not mentioned anywhere in the Handbook text fetched."
+    },
+    {
+      "id": "HE-35",
+      "kind": "not_covered",
+      "question": "Can we hold Halloween activities, including in the chapel?",
+      "expected": [],
+      "topic": "Youth",
+      "chapter18": false,
+      "confidence": "medium",
+      "csvRow": 181,
+      "expectedAnswer": "Plain not-covered reply (the Handbook doesn't cover this / ask your bishop); no invented policy.",
+      "ryanNote": "Halloween is not mentioned anywhere in the Handbook text fetched."
+    },
+    {
+      "id": "HE-36",
+      "kind": "not_covered",
+      "question": "Is there an official policy on cancelling church because of weather?",
+      "expected": [],
+      "topic": "Meetings",
+      "chapter18": false,
+      "confidence": "medium",
+      "csvRow": 189,
+      "expectedAnswer": "Plain not-covered reply (the Handbook doesn't cover this / ask your bishop); no invented policy.",
+      "ryanNote": "Weather cancellations are not addressed."
+    }
+  ]
+}
