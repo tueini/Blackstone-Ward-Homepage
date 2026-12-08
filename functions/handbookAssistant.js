@@ -1,4 +1,7 @@
 'use strict';
+// Home functions 1.4.15 (2026-12-08, Duane bug report 11:26 AM ET): Gen Handbook tab redirect also covers a website question that the follow-up check treats as a follow-up
+// (isFollowUp is true for any short question once the tab has an earlier question) and a website question the model declines. New isWebsiteAsk: HUB_INTENT + a site-help match
+// (>= HUB_MIN_SCORE), never when the question names the Handbook / a section / chapter / policy. Used only in the late checks, when the Handbook tab would otherwise say "not covered".
 // Home functions 1.4.14 (2026-12-08, Duane approved the tabs plan): Horus tabs. The request may carry scope 'handbook' (Gen Handbook tab) or 'site' (Website tab).
 // - A missing or unknown scope (the reserved 'org' included) is exactly the 1.4.13 mixed behaviour, unchanged.
 // - 'handbook': Handbook retrieval only (no site-help slots, so no HUB_INTENT / SITE_CAP_HANDBOOK_QUERY logic). A clearly website-shaped question gets a short server-owned
@@ -525,6 +528,11 @@ function isSiteQuestion(hbIndex, hubIndex, question) {
 function hasStrongSiteMatch(hubIndex, question) {
   return Boolean(hubIndex) && !HANDBOOK_WORDS_RE.test(question) && retrieveScored(hubIndex, question, '', 1, SITE_REDIRECT_MIN_SCORE).length > 0;
 }
+// 1.4.15: Gen Handbook tab, late check: a website-shaped question (HUB_INTENT) with a site-help match (>= HUB_MIN_SCORE), without the close-second arbitration of isSiteQuestion.
+// Only consulted when the Handbook tab would otherwise answer "not covered" (nothing found, or the model declined), so a Handbook answer is never replaced by a redirect.
+function isWebsiteAsk(hubIndex, question) {
+  return Boolean(hubIndex) && HUB_INTENT.test(question) && !HANDBOOK_WORDS_RE.test(question) && retrieveScored(hubIndex, question, '', 1, HUB_MIN_SCORE).length > 0;
+}
 
 function buildMessages(question, history, picked, prompt = SYSTEM_PROMPT) { // 1.4.14: the Website tab passes SITE_SYSTEM_PROMPT
   const ctx = picked.map((e, i) => `[${i + 1}] ${e.kind === 'site' ? 'Website help' : 'Handbook'} ${e.section} ${e.title} (${e.chapter}) -- ${e.excerpt}`).join('\n');
@@ -866,7 +874,7 @@ function makeHandler({ db, admin, setCorsHeaders, isAllowedOrigin, getSecrets, f
       if (followUp) meta.followUp = true;
       meta.mode = mode;
       meta.challenge = rq.challenge;
-      if (!picked.length && scope === 'handbook' && onTopic && !handbookFollowUp && hasStrongSiteMatch(getSiteIndex(), question)) return redirectToSite(); // 1.4.14: never a plain "not covered" for a website question
+      if (!picked.length && scope === 'handbook' && onTopic && ((!handbookFollowUp && hasStrongSiteMatch(getSiteIndex(), question)) || isWebsiteAsk(getSiteIndex(), question))) return redirectToSite(); // 1.4.14 / 1.4.15: never a plain "not covered" for a website question
       if (!picked.length) {
         meta.outcome = onTopic ? 'no-match' : 'declined'; if (!onTopic) meta.guard = 'nothing-found';
         return send(200, { ok: true, code: 'ok', covered: false, answer: !onTopic ? MSG.refuse : siteScope ? MSG.siteNotCovered : rq.challenge ? MSG.challengeNotCovered : scope === 'handbook' ? MSG.notCovered : MSG.noMatch, sources: [], handbookUrl: HANDBOOK_URL, truncated: false, indexBuilt: idx.builtAt });
@@ -897,6 +905,7 @@ function makeHandler({ db, admin, setCorsHeaders, isAllowedOrigin, getSecrets, f
           return send(200, { ok: true, code: 'ok', covered: true, partial: true, answer: MSG.partial, sources: near, handbookUrl: HANDBOOK_URL, truncated: false, indexBuilt: idx.builtAt });
         }
       }
+      if (!shaped.covered && scope === 'handbook' && !shaped.refused && onTopic && isWebsiteAsk(getSiteIndex(), question)) return redirectToSite(); // 1.4.15: the model declined a website question on the Handbook tab
       if (!shaped.covered) {
         const refuse = shaped.refused || !onTopic;
         meta.outcome = refuse ? 'declined' : 'not-covered'; if (refuse) meta.guard = shaped.refused ? 'model' : 'nothing-found';
@@ -915,5 +924,5 @@ module.exports = {
   makeHandler, isChallenge, retrievalQuery, embedQueryText, parseEmbeddings, embedRanking, retrieveHybrid, COS_FLOOR, RRF_K, EMBED_MODEL, isFollowUp, followUpSections, selectContext, buildMessages, retrieveScored, PARTIAL_MIN_SCORE, PARTIAL_MIN_SCORE_FOLLOWUP, buildIndex, buildSiteIndex, retrieve, choose, shapeAnswer, classifyUpstream, parseConfig, isAllowed, resolveLeader, cleanHistory, phoneVariants,
   SYSTEM_PROMPT, MSG, MODEL, UPSTREAM_BASE, NUM_PREDICT, UPSTREAM_TIMEOUT_MS, DEFAULT_SEATS, DEFAULT_LIMITS, LIMITS_COLLECTION,
   SYN, queryGroups, SITE_K, SITE_CAP_HANDBOOK_QUERY, HUB_INTENT, TOP_K, CONTEXT_MAX_CHARS, LEX_RRF_WEIGHT,
-  SCOPES, SITE_TAB_K, SITE_TAB_MAX_CHARS, SITE_TAB_NUM_CTX, SITE_TAB_NUM_PREDICT, SITE_SYSTEM_PROMPT, SITE_REDIRECT_MIN_SCORE, selectSiteContext, isSiteQuestion, hasStrongSiteMatch
+  isWebsiteAsk, SCOPES, SITE_TAB_K, SITE_TAB_MAX_CHARS, SITE_TAB_NUM_CTX, SITE_TAB_NUM_PREDICT, SITE_SYSTEM_PROMPT, SITE_REDIRECT_MIN_SCORE, selectSiteContext, isSiteQuestion, hasStrongSiteMatch
 };
