@@ -1,7 +1,7 @@
 'use strict';
 // Home functions 1.4.13 (2026-12-07, Duane [pt875u] "I approve your plan on all fronts"): Horus moves to gemma4:31b-mlx on the new 64 GB Mac mini, with a bigger context
 // (16 sections / 16000 excerpt chars, num_ctx 16384, answers up to 800 tokens). Chosen on the 36-question eval set (tests/eval/horus-handbook-eval.json): expected section
-// cited 26/31 vs 16/31 for 1.4.12, median ~15 s on the mini. Retrieval, prompt, guards and answer shaping are unchanged. Nothing new is logged or stored.
+// cited 26/31 vs 16/31 for 1.4.12; median answer time 14.5 s vs 3.5 s for 1.4.12 (both on the mini). Retrieval, prompt, guards and answer shaping are unchanged. Nothing new is logged or stored.
 // Home functions 1.4.4 (2026-11-28, Duane Option B "yes please" via Joe 8:07 PM ET): hybrid Handbook retrieval. The lexical scorer is unchanged; embeddinggemma
 // section embeddings (precomputed into functions/handbook-embeddings.{json,f32}) are fused with it by reciprocal rank fusion; a section found only by embeddings
 // must reach cosine 0.35. Only the QUESTION is embedded at run time; if that fails the request is answered lexical-only (no error). Nothing new is logged or stored.
