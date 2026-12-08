@@ -1,4 +1,4 @@
-# Horus RAG indexes (Home functions 1.4.8, 2026-11-30; first built 1.4.1, 2026-11-27)
+# Horus RAG indexes (Home functions 1.4.17, 2026-12-08: supplements; first built 1.4.1, 2026-11-27)
 
 Horus (`functions/handbookAssistant.js`) answers only from two PRIVATE indexes bundled with the function.
 Both live in `BW_Home/functions/` (the functions bundle). Never copy them under any `public/` folder.
@@ -13,6 +13,7 @@ Both live in `BW_Home/functions/` (the functions bundle). Never copy them under 
   (BW_Home/package.json is `"type": "module"`, so the CommonJS script runs from a `.cjs` copy.)
   Options: `--chapters 7,10,11`, `--max-excerpt 1400`, `--out <path>`.
 - Answers cite `Source: <section> <title>`; the server writes the Handbook link (the model never writes links).
+- **Supplements (functions 1.4.17):** `scripts/handbook-supplements.json` holds the entries of a Church PDF that a Handbook section links to (first one: "Guiding Principles for Local Leaders", linked from 38.6.23; ids `38.6.23-GP-1`..`GP-6`, text verbatim from the PDF, split by its headings). `build-handbook-index.js` appends them on every run, so a Handbook rebuild never drops them. To add or change them without re-crawling the Handbook: `cp scripts/build-handbook-index.js /tmp/build-handbook-index.cjs && node /tmp/build-handbook-index.cjs --out functions/handbook-index.json --supplements-only` (the 1170 Handbook entries stay byte-identical), then rebuild the embeddings. Rules the builder enforces: id `<parent>-<CODE>-<n>`, parent present, `docUrl` only an `assets.churchofjesuschrist.org` `.pdf`, excerpt within the hard cap. Each supplement entry has `supplement: true`, `parent`, `parentUrl`, `doc`, and its `url` is the PDF. The server brings a retrieved parent and its supplements into the context together (`withSupplements`), and a source returns `url` = the parent Handbook link plus `docUrl` = the PDF (the Bish UI links only Handbook pages). Keep the PDF out of any `public/` folder.
 
 ## 2. Site help: `functions/site-help-index.json`
 - How-tos for blackstoneward.org and every hub, written BY HAND from each hub's HTML/JS only. No member data:

@@ -1,4 +1,8 @@
 'use strict';
+// Home functions 1.4.17 (2026-12-08, Duane [pt905u] [pt906u]): supplementary Church documents. The index may carry supplement entries (supplement: true, parent = the Handbook section that links to the document,
+// section = "<parent>-<CODE>-<n>", url = the document's own link): first one is the Church PDF "Guiding Principles for Local Leaders" linked from 38.6.23 (ids 38.6.23-GP-1..6). Changes here: CITE_RE accepts that id shape
+// (so a Source line can name the PDF entry), withSupplements() brings a parent's supplements into the context (and a supplement brings its parent) without exceeding TOP_K or CONTEXT_MAX_CHARS and only when one of them was
+// already retrieved, the model sees the entry as "Handbook supplement (Church PDF)", and sourceOf() returns the parent's Handbook link as url (the Bish UI only links Handbook pages) with the PDF in docUrl. Nothing else changes.
 // Home functions 1.4.16 (2026-12-08, Duane 12:19 PM ET "review the tutorials from Gemma and fix the problems then deploy"): site-help entries may carry a keywords array; buildSiteIndex passes it
 // through and buildIndex indexes the keyword words the entry text does not already contain (KEYWORD_WEIGHT 1, once each), so real synonyms ("text the bishopric", "send a group email") make an entry findable while entries whose
 // keywords only repeat their own text (the older auto-made lists) score exactly as before. Nothing else changes.
@@ -97,7 +101,7 @@ const SITE_FOLLOWUP_MAX = 4; // Website tab follow-up: at most this many help en
 const SITE_FOLLOWUP_MAX_CHARS = 5600; // ... and this many characters
 const SITE_REDIRECT_MIN_SCORE = 4; // Gen Handbook tab, no HUB_INTENT: when the Handbook finds nothing at all, a site-help match at least this strong still points to the Website tab (the 5 "not covered" eval questions score at most 2.0 here)
 const HANDBOOK_WORDS_RE = /\b(?:handbook|section|chapter|polic(?:y|ies))\b/i; // a question that names the Handbook is never redirected
-const CITE_RE = /\b(?:[A-Z]{3,6}-\d{1,3}|\d{1,2}(?:\.\d+){1,5})\b/g;
+const CITE_RE = /\b(?:[A-Z]{3,6}-\d{1,3}|\d{1,2}(?:\.\d+){1,5}(?:-[A-Z]{2,4}-\d{1,2})?)\b/g; // 1.4.17: + supplement ids such as 38.6.23-GP-5
 const ANSWER_MAX_CHARS = 2000; // was 1400 in 1.4.0
 const HANDBOOK_URL = 'https://www.churchofjesuschrist.org/study/manual/general-handbook?lang=eng';
 
@@ -255,7 +259,9 @@ function buildIndex(raw) {
   for (const d of docs) for (const t of d.tf.keys()) df.set(t, (df.get(t) || 0) + 1);
   const avg = docs.reduce((a, d) => a + d.len, 0) / Math.max(1, docs.length);
   const bySection = new Map(entries.map((e) => [e.section, e]));
-  return { docs, df, avg, n: docs.length, bySection, builtAt: (raw && raw.builtAt) || '' };
+  const supplementsOf = new Map(); // 1.4.17: parent section -> its supplement entries, in index order
+  for (const e of entries) if (e.supplement === true && e.parent && bySection.has(e.parent)) supplementsOf.set(e.parent, [...(supplementsOf.get(e.parent) || []), e]);
+  return { docs, df, avg, n: docs.length, bySection, supplementsOf, builtAt: (raw && raw.builtAt) || '' };
 }
 
 function retrieve(index, question, extra = '', k = TOP_K) { return retrieveScored(index, question, extra, k).map((x) => x.e); }
@@ -439,7 +445,7 @@ function followUpSections(idx, question, prevQuestion, prevAnswer, base) {
   // 3. siblings of the sections above and of the best current picks
   const sibs = [];
   for (const e of [...pinned, ...base.filter((x) => x.kind !== 'site').slice(0, 2)]) {
-    const parts = e.section.split('.');
+    const parts = (e.supplement === true && e.parent ? e.parent : e.section).split('.'); // 1.4.17: a supplement is a sibling of its parent's neighbours
     const keep = Math.max(2, parts.length > 3 ? parts.length - 2 : parts.length - 1);
     const prefix = parts.slice(0, keep).join('.') + '.';
     const cands = idx.docs.filter((d) => d.e.section.startsWith(prefix) && d.e.section !== e.section);
@@ -477,6 +483,32 @@ function embedQueryText(question, lastUserText) {
   return text.slice(0, 2000);
 }
 
+// 1.4.17: when a retrieved entry is a section that has supplement entries (or is one of them), bring the whole group (the section first, then its supplements) into the context, next to the last
+// retrieved member. Only when something in the group was already retrieved; never past TOP_K entries or CONTEXT_MAX_CHARS; the original order is kept. No supplements retrieved = the list is returned as is.
+function withSupplements(idx, picked) {
+  const sup = idx && idx.supplementsOf;
+  if (!sup || !sup.size) return picked;
+  const keyOf = (e) => (e.kind === 'site' ? '' : e.supplement === true ? e.parent : e.section);
+  const keys = [...new Set(picked.map(keyOf).filter((k) => k && sup.has(k)))];
+  if (!keys.length) return picked;
+  const have = new Set(picked.map((e) => e.section));
+  let total = picked.length;
+  let chars = picked.reduce((a, e) => a + e.excerpt.length, 0);
+  const out = [...picked];
+  for (const k of keys) {
+    const add = [];
+    for (const e of [idx.bySection.get(k), ...sup.get(k)]) {
+      if (!e || have.has(e.section) || total >= TOP_K || chars + e.excerpt.length > CONTEXT_MAX_CHARS) continue;
+      add.push(e); have.add(e.section); total++; chars += e.excerpt.length;
+    }
+    if (!add.length) continue;
+    let last = -1;
+    out.forEach((e, i) => { if (keyOf(e) === k) last = i; });
+    out.splice(last + 1, 0, ...add);
+  }
+  return out;
+}
+
 // The whole retrieval step for one request (used by the handler and by the tests).
 function selectContext(idx, siteIdx, question, history = [], hy = null) {
   const lastUser = [...history].reverse().find((x) => x.role === 'user');
@@ -489,6 +521,7 @@ function selectContext(idx, siteIdx, question, history = [], hy = null) {
     const merged = followUpSections(idx, rq.query, lastUser.content, prevAssistant ? prevAssistant.content : '', picked);
     if (merged.length > picked.length) { followUp = true; picked = merged; if (mode === 'none') mode = 'handbook'; }
   }
+  picked = withSupplements(idx, picked); // 1.4.17
   return { rq, chosen, mode, picked, followUp };
 }
 
@@ -543,7 +576,7 @@ function isWebsiteAsk(hubIndex, question) {
 }
 
 function buildMessages(question, history, picked, prompt = SYSTEM_PROMPT) { // 1.4.14: the Website tab passes SITE_SYSTEM_PROMPT
-  const ctx = picked.map((e, i) => `[${i + 1}] ${e.kind === 'site' ? 'Website help' : 'Handbook'} ${e.section} ${e.title} (${e.chapter}) -- ${e.excerpt}`).join('\n');
+  const ctx = picked.map((e, i) => `[${i + 1}] ${e.kind === 'site' ? 'Website help' : e.supplement === true ? 'Handbook supplement (Church PDF)' : 'Handbook'} ${e.section} ${e.title} (${e.chapter}) -- ${e.excerpt}`).join('\n');
   return [
     { role: 'system', content: `${prompt}\n\nExcerpts:\n${ctx}` },
     ...history,
@@ -578,7 +611,9 @@ function shapeAnswer(content, picked, opts = {}) { // 1.4.14: opts.uncitedFallba
 function sourceOf(e) {
   return e.kind === 'site'
     ? { kind: 'site', section: e.section, title: e.title, hub: e.hub, hubName: e.hubName, url: e.url, tab: e.tab, anchor: e.anchor }
-    : { kind: 'handbook', section: e.section, title: e.title, url: e.url };
+    : e.supplement === true
+      ? { kind: 'handbook', supplement: true, section: e.section, title: e.title, parent: e.parent, doc: e.doc, url: e.parentUrl || e.url, docUrl: e.url } // 1.4.17: url = the parent Handbook section (the Bish UI links only Handbook pages), docUrl = the Church PDF
+      : { kind: 'handbook', section: e.section, title: e.title, url: e.url };
 }
 
 // ---------------- Upstream error classes ----------------
@@ -929,7 +964,7 @@ function makeHandler({ db, admin, setCorsHeaders, isAllowedOrigin, getSecrets, f
 }
 
 module.exports = {
-  makeHandler, isChallenge, retrievalQuery, embedQueryText, parseEmbeddings, embedRanking, retrieveHybrid, COS_FLOOR, RRF_K, EMBED_MODEL, isFollowUp, followUpSections, selectContext, buildMessages, retrieveScored, PARTIAL_MIN_SCORE, PARTIAL_MIN_SCORE_FOLLOWUP, buildIndex, buildSiteIndex, retrieve, choose, shapeAnswer, classifyUpstream, parseConfig, isAllowed, resolveLeader, cleanHistory, phoneVariants,
+  makeHandler, isChallenge, retrievalQuery, embedQueryText, parseEmbeddings, embedRanking, retrieveHybrid, COS_FLOOR, RRF_K, EMBED_MODEL, isFollowUp, followUpSections, selectContext, withSupplements, buildMessages, retrieveScored, PARTIAL_MIN_SCORE, PARTIAL_MIN_SCORE_FOLLOWUP, buildIndex, buildSiteIndex, retrieve, choose, shapeAnswer, classifyUpstream, parseConfig, isAllowed, resolveLeader, cleanHistory, phoneVariants,
   SYSTEM_PROMPT, MSG, MODEL, UPSTREAM_BASE, NUM_PREDICT, UPSTREAM_TIMEOUT_MS, DEFAULT_SEATS, DEFAULT_LIMITS, LIMITS_COLLECTION,
   SYN, queryGroups, SITE_K, SITE_CAP_HANDBOOK_QUERY, HUB_INTENT, TOP_K, CONTEXT_MAX_CHARS, LEX_RRF_WEIGHT,
   isWebsiteAsk, SCOPES, SITE_TAB_K, SITE_TAB_MAX_CHARS, SITE_TAB_NUM_CTX, SITE_TAB_NUM_PREDICT, SITE_SYSTEM_PROMPT, SITE_REDIRECT_MIN_SCORE, selectSiteContext, isSiteQuestion, hasStrongSiteMatch
