@@ -1,4 +1,7 @@
 'use strict';
+// Home functions 1.4.16 (2026-12-08, Duane 12:19 PM ET "review the tutorials from Gemma and fix the problems then deploy"): site-help entries may carry a keywords array; buildSiteIndex passes it
+// through and buildIndex indexes the keyword words the entry text does not already contain (KEYWORD_WEIGHT 1, once each), so real synonyms ("text the bishopric", "send a group email") make an entry findable while entries whose
+// keywords only repeat their own text (the older auto-made lists) score exactly as before. Nothing else changes.
 // Home functions 1.4.15 (2026-12-08, Duane approved 12:02 PM ET: add the sacrament edge-case fix): on the Gen Handbook tab the nothing-found redirect
 // (hasStrongSiteMatch, pre-existing since 1.4.14) now also requires a website-intent cue via isWebsiteAsk (HE-16 "Should non-members partake of the sacrament?").
 // Home functions 1.4.15 (2026-12-08, Duane bug report 11:26 AM ET): Gen Handbook tab redirect also covers a website question that the follow-up check treats as a follow-up
@@ -232,6 +235,7 @@ const WHO_PERFORMS_RE = /\bwho\b[^?.]*\b(?:bapti[sz]\w*|confirm\w*|ordain\w*|set
 
 const LEAD_CHARS = 420;
 const TAIL_WEIGHT = 0.2;
+const KEYWORD_WEIGHT = 1; // 1.4.16: weight of a site-help keyword word that is not already in the entry's title / text / chapter
 function buildIndex(raw) {
   const entries = (raw && Array.isArray(raw.entries) ? raw.entries : []).filter((e) => e && e.section && e.title && e.url && e.excerpt);
   const docs = entries.map((e) => {
@@ -243,6 +247,7 @@ function buildIndex(raw) {
     if (e.kind === 'site') add(e.excerpt, 1);
     else { add(e.excerpt.slice(0, LEAD_CHARS), 1); add(e.excerpt.slice(LEAD_CHARS), TAIL_WEIGHT); }
     add(e.chapter, 0.5);
+    if (e.kind === 'site' && e.keywords) for (const t of tokens(e.keywords)) if (!tf.has(t)) tf.set(t, KEYWORD_WEIGHT); // 1.4.16: only keyword words the entry does not already contain
     let len = 0; for (const v of tf.values()) len += v;
     return { e, tf, len };
   });
@@ -357,7 +362,8 @@ function buildSiteIndex(raw) {
       if (!e || !new RegExp(`^${h.code}-\\d{1,3}$`).test(e.id || '') || !e.title || !e.text) continue;
       const url = String(h.baseUrl).replace(/\/$/, '') + (typeof e.path === 'string' && e.path.startsWith('/') ? e.path : '/');
       entries.push({ kind: 'site', section: e.id, title: e.title, chapter: `${h.name} help`, excerpt: e.text, hub: h.hub, hubName: h.name, url,
-        tab: h.hub === 'bish' ? (e.tab || '') : '', anchor: h.hub === 'bish' ? (e.anchor || '') : '' });
+        tab: h.hub === 'bish' ? (e.tab || '') : '', anchor: h.hub === 'bish' ? (e.anchor || '') : '',
+        keywords: Array.isArray(e.keywords) ? e.keywords.filter((k) => typeof k === 'string').join(' ') : '' }); // 1.4.16
     }
   }
   return buildIndex({ entries, builtAt: (raw && raw.builtAt) || '' });

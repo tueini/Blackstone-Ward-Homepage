@@ -1,6 +1,6 @@
 {
-  "builtAt": "2026-11-30T19:54:22-05:00",
-  "source": "Written by hand from each hub's public HTML/JS (Bish 1.3.33, Home 1.2.98, Youth 7.19.17, Auction 1.15.13). 2026-11-30: approved Bish, Home, and Youth tutorials appended with continued ids (BISH-22–41, HOME-9–17, YOUTH-4–17); BISH-9 stays retired; Auction tutorials left out (hub remains the existing short AUCT-1–4 entries). No member data, names, phones or emails. 2026-11-30 1.4.9: BISH-30 and BISH-38 updated for Bish 1.3.33 Basic/Advanced access. YOUTH-14 left unchanged until Youth 7.19.16 (CHU-26) ships. 2026-11-30 1.4.10: BISH-19/20/25/34 and YOUTH-4/14 updated to match live Bish 1.3.33 and Youth 7.19.17. YOUTH-6 left unchanged (Birthdays still hidden for Teachers). Auction unchanged. 2026-11-30 1.4.11: moved the Basic Access note near the top of BISH-20 and BISH-30 so generic Horus how-to answers mention that a password sign-in can use Horus. Hub version fields updated to live Bish 1.3.33, Home 1.2.98, Youth 7.19.17; Auction left at live 1.15.13.",
+  "builtAt": "2026-12-08T12:31:23-05:00",
+  "source": "Written by hand from each hub's public HTML/JS (Bish 1.3.33, Home 1.2.98, Youth 7.19.17, Auction 1.15.13). 2026-11-30: approved Bish, Home, and Youth tutorials appended with continued ids (BISH-22–41, HOME-9–17, YOUTH-4–17); BISH-9 stays retired; Auction tutorials left out (hub remains the existing short AUCT-1–4 entries). No member data, names, phones or emails. 2026-11-30 1.4.9: BISH-30 and BISH-38 updated for Bish 1.3.33 Basic/Advanced access. YOUTH-14 left unchanged until Youth 7.19.16 (CHU-26) ships. 2026-11-30 1.4.10: BISH-19/20/25/34 and YOUTH-4/14 updated to match live Bish 1.3.33 and Youth 7.19.17. YOUTH-6 left unchanged (Birthdays still hidden for Teachers). Auction unchanged. 2026-11-30 1.4.11: moved the Basic Access note near the top of BISH-20 and BISH-30 so generic Horus how-to answers mention that a password sign-in can use Horus. Hub version fields updated to live Bish 1.3.33, Home 1.2.98, Youth 7.19.17; Auction left at live 1.15.13. 2026-12-08 1.4.16: added BISH-42 (Comm), BISH-43 (Schedule tools), BISH-44 (Report Business SMS), BISH-45 (TD Report), BISH-46 (Directory Import Log) and BISH-47 (Horus tabs; on beta test.blackstoneward.org until they reach production), written from Bish 1.3.44 production code (BISH-47 from 1.3.46 beta). Site-help keywords are now indexed. Bish version field set to live 1.3.44. BISH-23 and the short blurbs are unchanged.",
   "note": "Private Horus site-help index (blackstoneward.org and all hubs). Functions bundle only; never host publicly. Add a hub by appending a hubs[] block; ids are <HUBCODE>-<n> and are never reused. Tutorial entries may include slug, keywords, hub, url, and hash; text may be up to 1500 characters.",
   "hubs": [
     {
@@ -8,7 +8,7 @@
       "code": "BISH",
       "name": "Bishopric Hub",
       "baseUrl": "https://bish.blackstoneward.org",
-      "version": "1.3.35",
+      "version": "1.3.44",
       "entries": [
         {
           "id": "BISH-1",
@@ -769,6 +769,137 @@
           "anchor": "section-sacrament",
           "url": "https://bish.blackstoneward.org",
           "hash": "#tab=sacrament&anchor=section-sacrament"
+        },
+        {
+          "id": "BISH-42",
+          "slug": "comm-send-text-or-email",
+          "hub": "bish",
+          "title": "Comm: Text or Email a Group (Send SMS, Send Email)",
+          "keywords": [
+            "text the bishopric",
+            "send a group text",
+            "send a group email",
+            "email a group",
+            "group message",
+            "mass text",
+            "recipient groups",
+            "ward communication",
+            "Comm tab"
+          ],
+          "text": "**Where:** **Comm** tab (top menu or **Bishopric Workspace** card)\n\n1. Click **Send SMS** or **Send Email**.\n2. Under **Recipient groups**, select one or more groups. People in more than one group are counted once.\n3. Check the recipient count, or click **View recipients** to see who is included and who is skipped.\n4. On **Send Email**, fill in **Subject**. Then type your **Message**.\n5. Click **Review SMS** or **Review Email**.\n6. In the review dialog, click **Open in Messages (N)** or **Open in Mail (N)**. Email opens with everyone in Bcc.\n7. In your own Messages or Mail app, check the draft and press **Send** yourself.\n8. Back in the hub, click **Done — Close** to close the dialog and clear the draft.\n\n**Who has access:** the General Bishopric (bishop, both counselors, executive secretary and ward clerk) with Advanced Access (Touch ID / Face ID or a text code). Hidden for a password-only Basic Access sign-in.\n\n**Tips:**\n- Nothing is sent from the hub. Review opens your own Messages or Mail app.\n- To text the bishopric, choose the bishopric group under **Recipient groups**.\n- If you close the review dialog before opening your app, your draft is kept.",
+          "path": "/",
+          "tab": "comm",
+          "anchor": "section-comm",
+          "url": "https://bish.blackstoneward.org",
+          "hash": "#tab=comm&anchor=section-comm"
+        },
+        {
+          "id": "BISH-43",
+          "slug": "bishopric-schedule-tools",
+          "hub": "bish",
+          "title": "Bishopric Schedule: Meeting Setup, Recurring Schedule, Full Month and Held Toggle",
+          "keywords": [
+            "set up meeting times",
+            "recurring meetings",
+            "change meeting time",
+            "full month view",
+            "print schedule",
+            "cancel a meeting",
+            "meeting not held",
+            "bishopric meeting schedule"
+          ],
+          "text": "**Where:** **Bish Schedules** (top menu or **Bishopric Workspace** card) · heading **Bishopric Schedule**\n\n1. **Meeting Setup:** click **Meeting Setup** and choose a year tab. Edit the table (**Meeting**, **Day**, **Weeks of month**, **Start**, **End**, **Who attends**), or use **+ Add meeting**. For a change during the year, pick **Change effective from** and click **+ Change during year**. Nothing is saved until you click **Save**.\n2. **Recurring schedule:** click **Recurring schedule** for a read-only list of meetings, weeks, times and who attends.\n3. **Display Full Month:** click **Display Full Month**. Cells show **All Avail.**, **Out:** with initials, or **Cancelled**. Click a cell to open that meeting, or click **Download PDF**.\n4. **Held toggle:** in **Meeting availability**, click the small **✓** or **×** beside a meeting name to hold or cancel it for that date.\n\n**Who has access:** signed-in bishopric leaders can view. Changes need Advanced Access (Touch ID / Face ID or a text code). With a password-only Basic Access sign-in, **Save** and availability changes are refused by the site, and the held toggle is a static **✓** or **×**.\n\n**Tips:** **✓** Available, **×** Unavailable, **—** Not expected.",
+          "path": "/",
+          "tab": "schedule",
+          "anchor": "btn-sched-meeting-setup",
+          "url": "https://bish.blackstoneward.org",
+          "hash": "#tab=schedule&anchor=btn-sched-meeting-setup"
+        },
+        {
+          "id": "BISH-44",
+          "slug": "report-business-sms",
+          "hub": "bish",
+          "title": "Report Business: SMS to the General Bishopric",
+          "keywords": [
+            "report business",
+            "send ward business by text",
+            "send ward business",
+            "ward business over pulpit",
+            "report callings and releases",
+            "SMS to general bishopric",
+            "resend business report"
+          ],
+          "text": "**Where:** **Sacrament Mtg** tab · footer of a Sunday's program form · **Report Business**\n\n1. Open the Sunday's program form. **Report Business** appears only after that Sunday's sacrament meeting start time has passed (Eastern time).\n2. Click **Report Business** to open the **Report Business • Preview** dialog, titled **Ward Business Delivered Over Pulpit**.\n3. Under **Goes to the General Bishopric**, check who will receive it. The signed-in person is left out.\n4. Check the report text, which starts with **Blackstone Ward Business Over Pulpit** (no stake business).\n5. Click **Launch SMS** to open your Messages app with the other General Bishopric members and the report filled in, and press **Send** there.\n6. Come back and click **Confirm Sent**. This records that it was sent and closes the preview; the footer then shows **Business Reported to Clerk ✓**.\n\n**Who has access:** signed-in bishopric leaders can open the preview. **Launch SMS** needs the General Bishopric with Advanced Access; a password-only sign-in can use **Copy text** or **Download .txt** instead.\n\n**Tips:**\n- If Messages does not open a very long report, use **Copy text** or **Download .txt**.\n- To send it again, click **Business Reported to Clerk ✓** and choose **Yes**.",
+          "path": "/",
+          "tab": "sacrament",
+          "anchor": "section-sacrament",
+          "url": "https://bish.blackstoneward.org",
+          "hash": "#tab=sacrament&anchor=section-sacrament"
+        },
+        {
+          "id": "BISH-45",
+          "slug": "td-report",
+          "hub": "bish",
+          "title": "TD Report (Interview Mgr)",
+          "keywords": [
+            "TD report",
+            "tithing declaration attendance",
+            "who attended tithing declaration",
+            "TD attendance list",
+            "record LCR attendance",
+            "export TD report",
+            "interview manager report"
+          ],
+          "text": "**Where:** **Interview Mgr** tab · heading **Interview Manager** · **TD Report** button (next to **See past slots**) or the **TD Report** folder tab\n\n1. Open **Interview Mgr**.\n2. Click the **TD Report** button, or select the **TD Report** folder tab. Both open the same page.\n3. Read the list of households that attended a past TD slot, with their notes. It is sorted by household name. Columns: **LCR**, **#**, **Household**, **Household Members**, **Date**, **Time**, **Notes**.\n4. Once you have recorded the attendance in LCR, tick the **LCR** checkbox for that row. The tick saves right away, and **LCR recorded:** updates.\n5. To keep a copy, click **Export ▾** and choose **Text (.txt)** or **PDF (.pdf)**.\n\n**Who has access:** the Bishop and the Executive Secretary (and site admins), with Advanced Access (Touch ID / Face ID or a text code). Hidden from other seats and from a password-only sign-in.\n\n**Tips:**\n- Exported files are named with the date, for example 20261208_td_report.pdf.\n- A household marked Attended in the Unassigned list with no slot date/time is not listed; a footnote says how many.",
+          "path": "/",
+          "tab": "tithing",
+          "anchor": "btn-td-report",
+          "url": "https://bish.blackstoneward.org",
+          "hash": "#tab=tithing&anchor=btn-td-report"
+        },
+        {
+          "id": "BISH-46",
+          "slug": "directory-import-log",
+          "hub": "bish",
+          "title": "Directory Import Log",
+          "keywords": [
+            "import log",
+            "LCR import",
+            "directory import history",
+            "when was the directory updated",
+            "member list sync",
+            "import status",
+            "directory changes"
+          ],
+          "text": "**Where:** **Directory** tab · **Import Log** tab\n\n1. Open the **Directory** tab.\n2. In the tab bar (**Members**, **Households**, **Change requests**, **Import Log**), select **Import Log**.\n3. In the latest import card, see the import id, **Source: LCR member export**, the **Imported** and **synced to the site** times, and the counts of members (active and inactive) and households.\n4. Under **Compared with the site list before this sync**, see how many members and households were added, changed, removed or unchanged.\n5. Check the **Notes and warnings** card for any alerts (\"None.\" if there are none).\n6. The **Directory on the site now** card shows the current counts on the site, and **Import history** lists earlier imports.\n\n**Who has access:** signed-in bishopric leaders can open the Directory. The Import Log is readable by the five General Bishopric seats (bishop, both counselors, ward clerk, executive secretary), including with a password sign-in. Other sign-ins see \"Import log not available\".\n\n**Tips:**\n- The log is updated when a new LCR import is synced to the site.\n- It holds counts and ids only, never names or contact details.",
+          "path": "/",
+          "tab": "directory",
+          "anchor": "dir-tab-importlog",
+          "url": "https://bish.blackstoneward.org",
+          "hash": "#tab=directory&anchor=dir-tab-importlog"
+        },
+        {
+          "id": "BISH-47",
+          "slug": "horus-tabs",
+          "hub": "bish",
+          "title": "Horus Tabs: Gen Handbook, Website and Ward Org",
+          "keywords": [
+            "horus tabs",
+            "gen handbook tab",
+            "website tab",
+            "ward org tab",
+            "who has this calling",
+            "ask horus",
+            "website help",
+            "handbook question",
+            "switch to website tab"
+          ],
+          "text": "**Where:** **Horus • Website Guide** button (top right of the **Bishopric Workspace**; a floating Horus head appears when you scroll down)\n\nNote: these tabs are on the beta site (test.blackstoneward.org) until they reach production.\n\n1. Click **Horus • Website Guide**. Tabs: **Gen Handbook** (opens first), **Website**, and **Ward Org** (General Bishopric only).\n2. **Gen Handbook:** type a General Handbook question and click **Ask Horus**. If the reply says \"That sounds like a question about using the ward website. Try the Website tab.\", click **Switch to the Website tab**. It only switches tabs; ask again there.\n3. **Website:** ask how to find or do something on blackstoneward.org or its hubs.\n4. **Ward Org:** ask who holds a calling, what calling someone has (e.g. \"What calling does Mahonri Moriancumer have?\"), or who is in a presidency. Answers come from the last LCR import and the Callings Planner, not the AI model.\n\n**Who has access:** Horus appears after a bishopric sign-in, if the assistant settings allow that leader (by default the General Bishopric). **Ward Org** shows only for the General Bishopric.\n\n**Tips:**\n- Each tab keeps its own conversation. **Clear conversation** or **Lock Door** clears all tabs.\n- AI answers can be wrong: check the source.",
+          "path": "/",
+          "tab": "sacrament",
+          "anchor": "horus-launcher",
+          "url": "https://bish.blackstoneward.org",
+          "hash": "#tab=sacrament&anchor=horus-launcher"
         }
       ]
     },
