@@ -1,4 +1,6 @@
 'use strict';
+// Home functions 1.4.15 (2026-12-08, Duane approved 12:02 PM ET: add the sacrament edge-case fix): on the Gen Handbook tab the nothing-found redirect
+// (hasStrongSiteMatch, pre-existing since 1.4.14) now also requires a website-intent cue via isWebsiteAsk (HE-16 "Should non-members partake of the sacrament?").
 // Home functions 1.4.15 (2026-12-08, Duane bug report 11:26 AM ET): Gen Handbook tab redirect also covers a website question that the follow-up check treats as a follow-up
 // (isFollowUp is true for any short question once the tab has an earlier question) and a website question the model declines. New isWebsiteAsk: HUB_INTENT + a site-help match
 // (>= HUB_MIN_SCORE), never when the question names the Handbook / a section / chapter / policy. Used only in the late checks, when the Handbook tab would otherwise say "not covered".
@@ -874,7 +876,7 @@ function makeHandler({ db, admin, setCorsHeaders, isAllowedOrigin, getSecrets, f
       if (followUp) meta.followUp = true;
       meta.mode = mode;
       meta.challenge = rq.challenge;
-      if (!picked.length && scope === 'handbook' && onTopic && ((!handbookFollowUp && hasStrongSiteMatch(getSiteIndex(), question)) || isWebsiteAsk(getSiteIndex(), question))) return redirectToSite(); // 1.4.14 / 1.4.15: never a plain "not covered" for a website question
+      if (!picked.length && scope === 'handbook' && onTopic && isWebsiteAsk(getSiteIndex(), question)) return redirectToSite(); // 1.4.15 (HE-16): the strong-site-match redirect now also needs a website-intent cue (isWebsiteAsk), so a Handbook question such as "Should non-members partake of the sacrament?" is not sent to the Website tab
       if (!picked.length) {
         meta.outcome = onTopic ? 'no-match' : 'declined'; if (!onTopic) meta.guard = 'nothing-found';
         return send(200, { ok: true, code: 'ok', covered: false, answer: !onTopic ? MSG.refuse : siteScope ? MSG.siteNotCovered : rq.challenge ? MSG.challengeNotCovered : scope === 'handbook' ? MSG.notCovered : MSG.noMatch, sources: [], handbookUrl: HANDBOOK_URL, truncated: false, indexBuilt: idx.builtAt });
