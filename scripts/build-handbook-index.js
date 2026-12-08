@@ -1,5 +1,8 @@
 #!/usr/bin/env node
 'use strict';
+// Home functions 1.4.17 (2026-12-08, Duane [pt905u] [pt906u]): supplementary Church documents. scripts/handbook-supplements.json holds the entries of a Church PDF that a
+// Handbook section links to (first one: "Guiding Principles for Local Leaders", linked from 38.6.23). Every build appends them to the index (a rebuild never drops them), and
+// `--supplements-only` re-merges them into the EXISTING index without crawling the Handbook again. Options: --supplements <path>, --supplements-only.
 // Home functions 1.4.6 (2026-11-29, Duane t742u): heading parser also accepts id="p_XXXX" and <p class="title">
 // (chart/table titles); DEFAULT_CHAPTERS adds the 14 chapters the October 2026 update changed that were not in the
 // first set (5, 6, 8, 9, 13, 17, 19, 23, 24, 25, 27, 28, 36, 37).
@@ -62,6 +65,8 @@ function arg(name, dflt) {
 }
 const CHAPTERS = String(arg('--chapters', '')).trim() ? arg('--chapters').split(',').map((s) => s.trim()).filter(Boolean) : DEFAULT_CHAPTERS;
 const OUT = path.resolve(arg('--out', path.join(__dirname, '..', 'functions', 'handbook-index.json')));
+const SUPPLEMENTS = path.resolve(arg('--supplements', path.join(__dirname, 'handbook-supplements.json')));
+const SUPPLEMENTS_ONLY = process.argv.includes('--supplements-only');
 // Soft cap per excerpt. Whole paragraphs / list items are kept (never cut mid-item); a list that is open at the cap is finished
 // up to HARD_EXCERPT (1.6x) so a section like 38.3 keeps every circumstance. Only a single paragraph longer than the cap is cut.
 const MAX_EXCERPT = Math.max(200, Math.min(2000, Number(arg('--max-excerpt', 1400)) || 1400));
@@ -137,7 +142,38 @@ function parseChapter(html, slug) {
   return out;
 }
 
+// 1.4.17: supplement entries (a Church PDF that a Handbook section links to). Each is a normal index entry (section = "<parent>-<CODE>-<n>", e.g. 38.6.23-GP-1) with url = the document's own link,
+// plus supplement: true, parent (the Handbook section it supplements), parentUrl (that section's Handbook link, taken from the index being built) and doc (the document title).
+const SUPPLEMENT_ID_RE = /^\d{1,2}(\.\d+){1,5}-[A-Z]{2,4}-\d{1,2}$/;
+const SUPPLEMENT_URL_RE = /^https:\/\/assets\.churchofjesuschrist\.org\/[A-Za-z0-9\/_.-]+\.pdf$/;
+function loadSupplements(file, entries, hard) {
+  const raw = JSON.parse(fs.readFileSync(file, 'utf8'));
+  const bySection = new Map(entries.map((e) => [e.section, e]));
+  const out = [];
+  for (const d of (Array.isArray(raw.supplements) ? raw.supplements : [])) {
+    const parent = bySection.get(d.parent);
+    if (!parent) throw new Error(`supplement parent ${d.parent} is not in the index`);
+    if (!SUPPLEMENT_URL_RE.test(String(d.docUrl || ''))) throw new Error(`supplement docUrl for ${d.parent} must be an assets.churchofjesuschrist.org PDF`);
+    for (const e of (Array.isArray(d.entries) ? d.entries : [])) {
+      if (!SUPPLEMENT_ID_RE.test(String(e.id || '')) || !String(e.id).startsWith(`${d.parent}-`)) throw new Error(`bad supplement id ${e.id} (expected ${d.parent}-<CODE>-<n>)`);
+      if (!e.title || !e.excerpt) throw new Error(`supplement ${e.id} needs a title and an excerpt`);
+      if (e.excerpt.length > hard) throw new Error(`supplement ${e.id} excerpt is ${e.excerpt.length} characters (cap ${hard})`);
+      if (bySection.has(e.id) || out.some((x) => x.section === e.id)) throw new Error(`duplicate section ${e.id}`);
+      out.push({ section: e.id, title: e.title, chapter: d.chapter, url: d.docUrl, excerpt: e.excerpt, supplement: true, parent: d.parent, parentUrl: parent.url, doc: d.doc });
+    }
+  }
+  return out;
+}
+
 async function main() {
+  if (SUPPLEMENTS_ONLY) {
+    const cur = JSON.parse(fs.readFileSync(OUT, 'utf8'));
+    const base = (cur.entries || []).filter((e) => !e.supplement);
+    const sup = loadSupplements(SUPPLEMENTS, base, cur.maxExcerptHard || HARD_EXCERPT);
+    fs.writeFileSync(OUT, JSON.stringify({ ...cur, builtAt: new Date().toISOString(), entries: [...base, ...sup] }) + '\n');
+    console.log(`supplements only: ${base.length} Handbook sections kept as-is + ${sup.length} supplement entries -> ${OUT} (rebuild the embeddings next)`);
+    return;
+  }
   const entries = [];
   const summary = [];
   for (const slug of CHAPTERS) {
@@ -152,6 +188,7 @@ async function main() {
   }
   const seen = new Set();
   const unique = entries.filter((e) => (seen.has(e.section) ? false : seen.add(e.section)));
+  const sup = loadSupplements(SUPPLEMENTS, unique, HARD_EXCERPT); // 1.4.17: kept through every rebuild
   const doc = {
     builtAt: new Date().toISOString(),
     source: `${BASE}?lang=eng`,
@@ -159,12 +196,12 @@ async function main() {
     maxExcerpt: MAX_EXCERPT,
     maxExcerptHard: HARD_EXCERPT,
     chapters: CHAPTERS,
-    entries: unique
+    entries: [...unique, ...sup]
   };
   fs.writeFileSync(OUT, JSON.stringify(doc) + '\n');
   console.log(summary.join('\n'));
-  console.log(`${unique.length} sections, ${(fs.statSync(OUT).size / 1024).toFixed(0)} KB -> ${OUT}`);
+  console.log(`${unique.length} sections + ${sup.length} supplement entries, ${(fs.statSync(OUT).size / 1024).toFixed(0)} KB -> ${OUT}`);
 }
 
 if (require.main === module) main().catch((e) => { console.error(e.message); process.exit(1); });
-module.exports = { parseChapter, shorten, assemble, decode, DEFAULT_CHAPTERS };
+module.exports = { parseChapter, shorten, assemble, decode, DEFAULT_CHAPTERS, loadSupplements };
