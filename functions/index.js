@@ -798,6 +798,145 @@ async function handlePasswordSet(req, res) {
   res.status(200).json({ ok: true });
 }
 
+// passkeyApi 1.4.18 (functions 1.4.18, 2026-12-09, Duane 1:10 PM ET "Let's go with your Option A"): cross-hub single sign-on.
+// A fresh Touch ID / Face ID (passkey) sign-in on one hub gets an opaque 12-hour ticket (/sso/issue). The browser keeps only
+// the ticket in the shared ward_sso cookie. Another hub trades it (/sso/redeem) for a custom token for the SAME leader, with
+// the role read fresh from ward_leaders, so SSO never raises access and an edited cookie grants nothing. Signing out on any
+// hub revokes the ticket (/sso/revoke). Text-code (phone), Google, personal-password ('pw_') and SSO-made sessions never get
+// a ticket. Tickets are stored by SHA-256 only, in sso_tickets, a server-only collection: no Firestore rule matches it, so
+// every client read or write is denied (the Admin SDK here bypasses rules). The expireAt field suits an optional TTL policy.
+const SSO_TICKETS_COLLECTION = 'sso_tickets';
+const SSO_TICKET_TTL_MS = 12 * 60 * 60 * 1000;
+const SSO_ISSUE_MAX_AUTH_AGE_S = 10 * 60; // a ticket is issued only right after the Touch ID sign-in, never later from a kept session
+const SSO_TICKET_RE = /^[A-Za-z0-9_-]{43}$/;
+const SSO_NOT_PASSKEY = 'Only a Touch ID / Face ID sign-in starts single sign-on. Text-code and password sign-ins sign in on each hub.';
+const SSO_SIGNIN_INVALID = 'Your sign-in has expired. Sign in again with Touch ID / Face ID.';
+const SSO_TICKET_INVALID = 'Single sign-on has ended. Please sign in.';
+
+function ssoTicketDocId(ticket) {
+  return crypto.createHash('sha256').update(String(ticket)).digest('hex');
+}
+
+async function handleSsoIssue(req, res) {
+  const m = /^Bearer\s+(\S+)$/i.exec(String(req.headers.authorization || ''));
+  if (!m) {
+    res.status(401).json({ error: SSO_SIGNIN_INVALID, code: 'signin-required' });
+    return;
+  }
+  let t;
+  try {
+    t = await admin.auth().verifyIdToken(m[1], true);
+  } catch (e) {
+    console.warn('sso issue: ID token rejected:', (e && e.code) || 'invalid');
+    res.status(401).json({ error: SSO_SIGNIN_INVALID, code: 'signin-invalid' });
+    return;
+  }
+  const provider = (t.firebase && t.firebase.sign_in_provider) || '';
+  // The passkey custom token from /login/verify has uid = leader doc id and a leaderId claim equal to it.
+  const passkeySession = provider === 'custom' && !String(t.uid).startsWith('pw_') && !t.pw && !t.sso && t.leaderId === t.uid;
+  if (!passkeySession) {
+    res.status(403).json({ error: SSO_NOT_PASSKEY, code: 'not-passkey-session' });
+    return;
+  }
+  const authAge = Math.floor(Date.now() / 1000) - Number(t.auth_time || 0);
+  if (!Number.isFinite(authAge) || authAge > SSO_ISSUE_MAX_AUTH_AGE_S) {
+    res.status(403).json({ error: SSO_SIGNIN_INVALID, code: 'stale-signin' });
+    return;
+  }
+  const leader = await leaderRecordData(t.uid);
+  if (!leader || leader.active === false) {
+    res.status(403).json({ error: ENROLL_NO_RECORD, code: 'no-active-record' });
+    return;
+  }
+  const ticket = crypto.randomBytes(32).toString('base64url');
+  const now = Date.now();
+  const expiresAt = now + SSO_TICKET_TTL_MS;
+  await db.collection(SSO_TICKETS_COLLECTION).doc(ssoTicketDocId(ticket)).set({
+    leaderId: String(t.uid),
+    issuedAt: now,
+    expiresAt,
+    expireAt: PwTimestamp.fromMillis(expiresAt),
+    revoked: false,
+    origin: String(req.headers.origin || '').slice(0, 200)
+  });
+  res.status(200).json({ ticket, expiresAt });
+}
+
+async function handleSsoRedeem(req, res) {
+  const body = req.body && typeof req.body === 'object' ? req.body : {};
+  const ticket = typeof body.ticket === 'string' ? body.ticket : '';
+  const requiredRole = typeof body.requiredRole === 'string' ? body.requiredRole : '';
+  if (!SSO_TICKET_RE.test(ticket)) {
+    res.status(401).json({ error: SSO_TICKET_INVALID, code: 'ticket-invalid' });
+    return;
+  }
+  const ref = db.collection(SSO_TICKETS_COLLECTION).doc(ssoTicketDocId(ticket));
+  const snap = await ref.get();
+  const d = snap.exists ? snap.data() : null;
+  if (!d || !d.leaderId) {
+    res.status(401).json({ error: SSO_TICKET_INVALID, code: 'ticket-invalid' });
+    return;
+  }
+  if (d.revoked === true) {
+    res.status(401).json({ error: SSO_TICKET_INVALID, code: 'ticket-revoked' });
+    return;
+  }
+  if (Date.now() > Number(d.expiresAt || 0)) {
+    res.status(401).json({ error: SSO_TICKET_INVALID, code: 'ticket-expired' });
+    return;
+  }
+  const leaderSnap = await db.collection(LEADERS_COLLECTION).doc(String(d.leaderId)).get();
+  if (!leaderSnap.exists || (leaderSnap.data() || {}).active === false) {
+    res.status(403).json({ error: ENROLL_NO_RECORD, code: 'no-active-record' });
+    return;
+  }
+  const profile = { id: leaderSnap.id, ...leaderSnap.data() };
+  if (requiredRole === 'bishopric' && !isBishopricLeader(profile)) {
+    res.status(403).json({ error: 'This sign-in does not belong to an authorized member of the Blackstone Ward Bishopric.', code: 'not-bishopric' });
+    return;
+  }
+  const uid = String(profile.id);
+  let customToken = null;
+  try {
+    customToken = await admin.auth().createCustomToken(uid, {
+      role: String(profile.role || 'leader'),
+      leaderId: uid,
+      displayName: String(profile.displayName || ''),
+      sso: 1
+    });
+  } catch (tokenErr) {
+    console.warn('sso redeem: could not mint custom token:', tokenErr?.message || tokenErr);
+    res.status(503).json({ error: 'Single sign-on is unavailable right now. Please sign in.', code: 'mint-failed' });
+    return;
+  }
+  await ref.update({ lastRedeemedAt: Date.now() }).catch(() => { });
+  res.status(200).json({
+    customToken,
+    expiresAt: Number(d.expiresAt),
+    profile: {
+      id: uid,
+      displayName: profile.displayName || '',
+      email: profile.email || '',
+      phoneNumber: profile.phoneNumber || '',
+      role: profile.role || 'leader',
+      calling: profile.calling || '',
+      org: profile.org || '',
+      accessAreas: Array.isArray(profile.accessAreas) ? profile.accessAreas : []
+    }
+  });
+}
+
+async function handleSsoRevoke(req, res) {
+  const body = req.body && typeof req.body === 'object' ? req.body : {};
+  const ticket = typeof body.ticket === 'string' ? body.ticket : '';
+  if (SSO_TICKET_RE.test(ticket)) {
+    // update() fails on a missing doc, so a made-up ticket never creates a record.
+    await db.collection(SSO_TICKETS_COLLECTION).doc(ssoTicketDocId(ticket))
+      .update({ revoked: true, revokedAt: Date.now() }).catch(() => { });
+  }
+  res.status(200).json({ ok: true });
+}
+
 exports.passkeyApi = onRequest(
   { region: 'us-central1', cors: false },
   async (req, res) => {
@@ -829,6 +968,12 @@ exports.passkeyApi = onRequest(
         await handlePasswordLogin(req, res);
       } else if (route === '/password/set') {
         await handlePasswordSet(req, res);
+      } else if (route === '/sso/issue') { // passkeyApi 1.4.18
+        await handleSsoIssue(req, res);
+      } else if (route === '/sso/redeem') {
+        await handleSsoRedeem(req, res);
+      } else if (route === '/sso/revoke') {
+        await handleSsoRevoke(req, res);
       } else {
         res.status(404).json({ error: `Unknown passkey endpoint: ${route}` });
       }

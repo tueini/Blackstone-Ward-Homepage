@@ -24,10 +24,11 @@ import {
   onAuthStateChanged,
   signOut
 } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
-import { enrollCloudPasskey, loginWithCloudPasskey, loginWithLeaderPassword, setLeaderPassword, PASSKEY_SIGNIN_REQUIRED_MSG } from "../js/passkey-client.js?v=1.2.99";
+import { enrollCloudPasskey, loginWithCloudPasskey, loginWithLeaderPassword, setLeaderPassword, PASSKEY_SIGNIN_REQUIRED_MSG } from "../js/passkey-client.js?v=1.2.100";
+import { issueSsoTicket, redeemSsoTicket, markSsoSession, clearSsoSessionMark, ssoSessionEnded, revokeSsoTicket, clearLegacySsoCookie } from "../js/sso-client.js?v=1.2.100"; // v1.2.100 SSO tickets
 // v1.2.58: seats, labels, orgs and areas come from the vendored BW_Platform permissions module (generated from the
 // master sheet, copied in with a checksum check). Do not hand-edit public/js/permissions/.
-import * as Access from "../js/permissions/access.js?v=1.2.99";
+import * as Access from "../js/permissions/access.js?v=1.2.100";
 import {
   catalogFromPermissions,
   catalogFromFirestoreDocs,
@@ -40,7 +41,7 @@ import {
   buildRoleDocFields,
   recomputeGroups,
   rcSeq
-} from "../js/permissions/calling-dropdown.js?v=1.2.99";
+} from "../js/permissions/calling-dropdown.js?v=1.2.100";
 
 const firebaseConfig = {
   apiKey: "AIzaSyDrWB07WNqObtjiZb_NntJQZ0dhHyLRBas",
@@ -441,6 +442,7 @@ function setSignInMethod(method) {
   if (typeof sessionStorage === 'undefined') return;
   if (method) sessionStorage.setItem('wardAdminSignInMethod', method);
   else sessionStorage.removeItem('wardAdminSignInMethod');
+  sessionStorage.removeItem('wardAdminSso'); // v1.2.100: a sign-in in this tab is not an SSO session (the SSO path sets it again)
 }
 
 function isPasskeySession() {
@@ -548,56 +550,11 @@ function getSSOCookieDomain() {
   return hostname;
 }
 
+// v1.2.100 (Duane 2026-12-09, SSO tickets): the forgeable ward_auth_session JSON cookie (name + role) is retired and no
+// hub trusts it. Cross-hub sign-in uses the opaque passkeyApi ticket (../js/sso-client.js; Touch ID sign-ins only).
+// Callers are unchanged; this only deletes a legacy cookie an older build may have left.
 function setSSOCookie(profile) {
-  if (!profile) return;
-  if (isBreakGlassProfile(profile)) return; // v1.2.58 (D4): master password = Home area 1 only, never a shared session
-  try {
-    const resolvedRole = resolveLeaderRole(profile);
-    const resolvedCalling = getLeaderCalling(profile);
-    const resolvedOrg = getLeaderOrg(profile);
-    const resolvedAreas = getLeaderAccessAreas(profile);
-    // v1.2.57: a Home seat holding none of the Bishopric/Youth areas (2, 3, 7-18), e.g. RC1 Web Admin only, gets no
-    // shared session from Home (Youth turns any cookie into a sign-in), and a stale cookie of their own is cleared.
-    const seatAreas = getHomeSeatAreas(profile);
-    if (seatAreas && !seatAreas.some(a => SHARED_SESSION_AREA_IDS.includes(a))) {
-      if (sharedCookieBelongsTo(profile)) clearSSOCookie();
-      return;
-    }
-    const ssoPayload = {
-      ...profile,
-      name: profile.displayName || profile.name || 'Ward Leader',
-      displayName: profile.displayName || profile.name || 'Ward Leader',
-      uid: profile.phoneNumber || profile.email || profile.uid || profile.id || 'leader',
-      role: resolvedRole,
-      calling: resolvedCalling,
-      org: resolvedOrg,
-      accessAreas: resolvedAreas,
-      authenticatedAt: profile.authenticatedAt || new Date().toISOString()
-    };
-    delete ssoPayload.passwordHash; // Protect credentials from cookie storage
-    if (seatAreas) ssoPayload.areas = seatAreas; // v1.2.57: master-sheet area ids for hubs that read them
-    const val = encodeURIComponent(JSON.stringify(ssoPayload));
-    const domain = getSSOCookieDomain();
-    const domainAttr = (domain === 'localhost' || domain === '127.0.0.1') ? '' : `; domain=${domain}`;
-    const secureAttr = window.location.protocol === 'https:' ? '; Secure' : '';
-    document.cookie = `ward_auth_session=${val}; path=/; max-age=604800; SameSite=Lax${domainAttr}${secureAttr}`;
-  } catch (err) {
-    console.warn("SSO cookie set error:", err);
-  }
-}
-
-// v1.2.57: true when the current ward_auth_session cookie names this same leader.
-function sharedCookieBelongsTo(profile) {
-  try {
-    const match = document.cookie.match(/(?:^|;\s*)ward_auth_session=([^;]+)/);
-    if (!match) return false;
-    const c = JSON.parse(decodeURIComponent(match[1])) || {};
-    const uid = profile.phoneNumber || profile.email || profile.uid || profile.id || '';
-    const name = String(profile.displayName || profile.name || '').trim().toLowerCase();
-    return (!!uid && c.uid === uid) || (!!name && String(c.displayName || c.name || '').trim().toLowerCase() === name);
-  } catch (_) {
-    return false;
-  }
+  clearLegacySsoCookie();
 }
 
 function clearSSOCookie() {
@@ -1292,6 +1249,7 @@ async function initPasskeyAutofill() {
       sessionStorage.setItem('wardAdminAuth', 'true');
       setSignInMethod('passkey');
       setSSOCookie(profile);
+      issueSsoTicket(auth); // v1.2.100: a Touch ID sign-in starts SSO (opaque ticket only)
       resetSubscriptions(); // v1.2.71: re-attach listeners with this passkey session
       checkAuth();
     }
@@ -1470,6 +1428,7 @@ async function handlePasskeyLogin() {
       sessionStorage.setItem('wardAdminAuth', 'true');
       setSignInMethod('passkey');
       setSSOCookie(profile);
+      issueSsoTicket(auth); // v1.2.100: a Touch ID sign-in starts SSO (opaque ticket only)
       resetSubscriptions(); // v1.2.71: re-attach listeners with this passkey session
       checkAuth();
     }
@@ -1840,8 +1799,57 @@ async function handleLogin(e) {
   }
 }
 
+// v1.2.100 (Duane 2026-12-09, SSO tickets): a tab with no Home session trades the shared SSO ticket (made by a Touch ID
+// sign-in on any hub) for a Firebase sign-in as the same leader. The server reads the role from ward_leaders; the usual Home
+// gate (isHomeAdminAllowed) still applies. A Home session that came from SSO ends when the ticket is revoked or replaced.
+async function trySsoSignIn() {
+  try {
+    if (typeof auth.authStateReady === 'function') await auth.authStateReady();
+    if (sessionStorage.getItem('wardAdminAuth') === 'true') {
+      if (sessionStorage.getItem('wardAdminSso') !== 'true' || !(await ssoSessionEnded(auth.currentUser))) return;
+      // Signed out (or a new Touch ID sign-in) on another hub: end this SSO session locally, without revoking the new ticket.
+      sessionStorage.removeItem('wardAdminAuth');
+      sessionStorage.removeItem('wardLeaderProfile');
+      sessionStorage.removeItem('wardAdminSignInMethod');
+      sessionStorage.removeItem('wardAdminSso');
+      clearSsoSessionMark();
+      currentLeaderProfile = null;
+      try { await signOut(auth); } catch (_) { }
+      resetSubscriptions();
+      checkAuth();
+    }
+    const res = await redeemSsoTicket();
+    if (!res || sessionStorage.getItem('wardAdminAuth') === 'true') return;
+    await signInWithCustomToken(auth, res.customToken);
+    let profile = res.profile;
+    try {
+      const leaderSnap = await getDoc(doc(db, "ward_leaders", String(profile.id || '')));
+      if (leaderSnap.exists()) {
+        const d = leaderSnap.data() || {};
+        profile = { ...profile, rcCodes: d.rcCodes, calling: d.calling || profile.calling, active: d.active };
+      }
+    } catch (_) { }
+    if (!isHomeAdminAllowed(profile)) {
+      // Not a Home admin seat: Home stays signed out; the ticket still works on the hubs this leader may use.
+      try { await signOut(auth); } catch (_) { }
+      return;
+    }
+    await markSsoSession(auth.currentUser && auth.currentUser.uid, res.ticket);
+    sessionStorage.setItem('wardLeaderProfile', JSON.stringify(profile));
+    sessionStorage.setItem('wardAdminAuth', 'true');
+    setSignInMethod('passkey'); // same level as the Touch ID sign-in that made the ticket (a custom-token leader session)
+    sessionStorage.setItem('wardAdminSso', 'true');
+    resetSubscriptions();
+    checkAuth();
+  } catch (e) {
+    console.info('SSO sign-in skipped:', (e && (e.code || e.name)) || 'error');
+  }
+}
+
 async function handleLogout() {
   clearSSOCookie();
+  revokeSsoTicket(); // v1.2.100: signing out on any hub revokes the SSO ticket
+  sessionStorage.removeItem('wardAdminSso');
   sessionStorage.removeItem('wardAdminAuth');
   sessionStorage.removeItem('wardLeaderProfile');
   sessionStorage.removeItem('wardAdminBreakGlass'); // v1.2.58
@@ -4968,6 +4976,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   initLoginLeaderLookup();
   checkAuth();
+  trySsoSignIn(); // v1.2.100
 });
 
 function initResetRecaptcha() {
