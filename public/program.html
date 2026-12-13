@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <!-- Home 1.2.101 (Duane 2026-12-12 [pt948u]): Sacrament Program page, https://blackstoneward.org/program?k=<code>.
+       The chapel door QR poster carries the secret code. Without a valid code the page shows a neutral message and reads nothing.
+       Shows only the program the General Bishopric last published (sacrament_program_public/<code>).
+       Home 1.2.102 (Duane 2026-12-12 [pt974u]): English | Português switch when the Mac translator has written sacrament_program_pt/<code>. -->
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sacrament Program — Blackstone Ward</title>
+  <meta name="description" content="This week's Blackstone Ward sacrament meeting program.">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="referrer" content="no-referrer">
+  <meta name="theme-color" content="#153C59">
+  <link rel="icon" type="image/png" href="/assets/ward-logo.png">
+  <link rel="stylesheet" href="/assets/sacrament-program.css?v=1.2.103">
+  <style>
+    html, body { margin: 0; padding: 0; }
+    body { background: #EEF3F6; color: #153C59; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; -webkit-text-size-adjust: 100%; }
+    .pp-bar { position: sticky; top: 0; z-index: 5; background: #153C59; color: #fff; padding: 10px 14px; display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; box-shadow: 0 2px 8px rgba(0,0,0,.18); }
+    .pp-title { font-family: "Times New Roman", Times, serif; font-size: 17px; letter-spacing: .5px; margin: 0; font-weight: 400; }
+    .pp-title small { display: block; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; font-size: 11px; opacity: .8; letter-spacing: 0; }
+    .pp-actions { display: flex; gap: 8px; }
+    .pp-lang { display: inline-flex; border: 1.5px solid rgba(255,255,255,.7); border-radius: 10px; overflow: hidden; }
+    .pp-lang button { appearance: none; border: 0; background: transparent; color: #fff; font-size: 13px; font-weight: 700; padding: 8px 12px; min-height: 36px; cursor: pointer; }
+    .pp-lang button[aria-pressed="true"] { background: #fff; color: #153C59; }
+    .pp-lang button:focus-visible { outline: 3px solid #A6C5D9; outline-offset: -3px; }
+    .pp-btn { appearance: none; border: 0; border-radius: 10px; padding: 10px 14px; font-size: 14px; font-weight: 700; cursor: pointer; background: #fff; color: #153C59; min-height: 40px; }
+    .pp-btn.pp-alt { background: transparent; color: #fff; border: 1.5px solid rgba(255,255,255,.7); }
+    .pp-btn:focus-visible { outline: 3px solid #A6C5D9; outline-offset: 2px; }
+    main { max-width: 900px; margin: 0 auto; padding: 16px 10px 32px; }
+    .pp-ver { text-align: center; font-size: 11px; color: #536484; margin: 14px 0 0; }
+    #pp-noscript { background: #fff; border-radius: 12px; padding: 18px; text-align: center; font-size: 15px; }
+    #pp-status { background: #fff; border-radius: 12px; padding: 18px; text-align: center; font-size: 15px; box-shadow: 0 1px 4px rgba(0,0,0,.08); }
+    #pp-program { overflow: hidden; }
+    #pp-program .sp-page { box-shadow: 0 4px 18px rgba(21,60,89,.18); }
+    .hidden { display: none !important; }
+    @media (max-width: 660px) {
+      main { padding: 0 0 24px; }
+      #pp-program .sp-page { box-shadow: none; }
+      .pp-actions { width: 100%; }
+      .pp-btn { flex: 1 1 0; }
+      .pp-lang { order: 3; }
+    }
+  </style>
+  <script src="/js/vendor/qrcode-generator-1.4.4.js?v=1.2.103"></script>
+</head>
+<body>
+  <header class="pp-bar">
+    <h1 class="pp-title">Blackstone Ward<small id="pp-sub">Sacrament Meeting Program</small></h1>
+    <div id="pp-lang" class="pp-lang hidden" role="group" aria-label="Language / Idioma">
+      <button type="button" data-lang="en" lang="en" aria-pressed="true">English</button>
+      <button type="button" data-lang="pt" lang="pt" aria-pressed="false">Português</button>
+    </div>
+    <div id="pp-actions" class="pp-actions hidden">
+      <button type="button" id="pp-open-pdf" class="pp-btn pp-alt">View PDF</button>
+      <button type="button" id="pp-download" class="pp-btn">Download PDF</button>
+    </div>
+  </header>
+  <main>
+    <p id="pp-status" class="hidden" role="status"></p>
+    <noscript><p id="pp-noscript">Scan the QR code in the chapel to open the program. This page needs JavaScript.</p></noscript>
+    <div id="pp-program"></div>
+    <p class="pp-ver">Blackstone Ward • v1.2.103</p>
+  </main>
+  <script type="module" src="/js/sacrament-program-public.js?v=1.2.103"></script>
+</body>
+</html>

@@ -2,3 +2,7 @@ node_modules/
 .firebase/
 firebase-debug.log
 .DS_Store
+# Portuguese translator service-account key (Bish 1.3.65 / Home 1.2.102): never commit. The key lives only in ~/.config/bw-pt-translator/.
+bw-pt-translator*/
+*bw-pt-translator*.json
+.config/
