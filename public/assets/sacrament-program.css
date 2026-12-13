@@ -1,0 +1,126 @@
+/* Bish 1.3.63 (Duane 2026-12-12 [pt947u]): Sacrament Program page. Shared by the hub preview and the public /program page.
+   Page mode copies the Letter sample (612 x 792; 1 CSS px = 1 pt). Under 660 px wide it becomes one readable column. */
+.sp-page {
+  --sp-navy: #153C59;
+  --sp-panel: #E1EDF3;
+  --sp-panel-ann: #DEEBF1;
+  --sp-rule: #A6C5D9;
+  box-sizing: border-box;
+  position: relative;
+  width: 612px;
+  min-height: 792px;
+  margin: 0 auto;
+  background: #fff;
+  color: var(--sp-navy);
+  font-family: Helvetica, Arial, sans-serif;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  text-align: left;
+}
+.sp-page *, .sp-page *::before, .sp-page *::after { box-sizing: border-box; }
+.sp-header { position: relative; height: 128px; }
+.sp-title-block { position: absolute; left: 20px; width: 320px; top: 22px; text-align: center; font-family: "Times New Roman", Times, serif; }
+.sp-ward { margin: 0; font-size: 24px; font-weight: 400; line-height: 24px; letter-spacing: 0.2px; color: var(--sp-navy); font-family: inherit; }
+.sp-church { margin-top: 10px; font-size: 7px; line-height: 9px; letter-spacing: 0.1px; }
+.sp-meeting { margin-top: 12px; font-size: 10px; line-height: 12px; letter-spacing: 3.6px; }
+.sp-date { margin-top: 8px; font-size: 9px; line-height: 11px; }
+.sp-kind { margin-top: 3px; font-size: 8px; line-height: 10px; font-weight: 700; }
+.sp-header-img { position: absolute; right: 0; top: 0; width: 250px; height: 87.8px; object-fit: cover; display: block; }
+.sp-body { display: flex; gap: 10px; padding: 0 21px 10px 20px; flex: 1 1 auto; }
+.sp-left { width: 335px; flex: 0 0 335px; }
+.sp-right { width: 226px; flex: 0 0 226px; display: flex; flex-direction: column; gap: 12.5px; }
+.sp-bar { background: var(--sp-panel); color: var(--sp-navy); border-radius: 4px; height: 22.5px; line-height: 22.5px; padding: 0 11px;
+  font-family: "Times New Roman", Times, serif; font-weight: 700; font-size: 10.5px; text-transform: uppercase; margin-top: 11.5px; }
+.sp-bar-dark { background: var(--sp-navy); color: #fff; margin-top: 0; }
+.sp-rows { padding: 0 13px 0 14px; }
+.sp-row { display: flex; align-items: baseline; min-height: 24px; padding: 8px 0 5px; border-bottom: 0.75px solid var(--sp-rule); }
+.sp-row .sp-label { flex: 0 0 131px; }
+.sp-label { font-weight: 700; font-size: 8px; text-transform: uppercase; letter-spacing: 0.2px; }
+.sp-hymns .sp-label { text-transform: none; font-size: 8px; flex: 0 0 57px; }
+.sp-value { font-size: 9.5px; }
+.sp-hymns { display: flex; align-items: baseline; padding: 11px 13px 3px 14px; }
+.sp-hymn-lines { display: grid; grid-template-columns: auto 1fr; column-gap: 5.5px; row-gap: 11px; font-size: 9.5px; }
+.sp-hymn { display: contents; }
+.sp-text { font-family: "Times New Roman", Times, serif; font-size: 10.5px; padding: 11px 14px 4px; }
+.sp-middle { padding-bottom: 6px; }
+.sp-panel { background: var(--sp-panel); border-radius: 6px; padding: 9px 12px 12px; position: relative; }
+.sp-panel-ann { background: var(--sp-panel-ann); }
+.sp-panel-title { margin: 0 0 9px; padding-bottom: 5px; border-bottom: 0.75px solid var(--sp-rule); font-family: "Times New Roman", Times, serif;
+  font-weight: 700; font-size: 10.5px; text-transform: uppercase; color: var(--sp-navy); }
+.sp-panel-title-sm { font-size: 9.5px; }
+.sp-ann { font-size: 8.5px; line-height: 12px; margin-bottom: 5px; }
+.sp-ann-title { font-weight: 700; font-size: 9.5px; margin-bottom: 3px; }
+.sp-ann-qr { position: absolute; right: 8px; bottom: 6px; width: 52px; height: 52px; border: 1.2px solid #000; background: #fff; }
+.sp-ann-qr svg { width: 100%; height: 100%; display: block; }
+.sp-panel-ann:has(.sp-ann-qr) .sp-ann { padding-right: 58px; }
+.sp-panel-ann:has(.sp-ann-qr) { min-height: 90px; }
+.sp-muted { opacity: 0.7; font-style: italic; }
+.sp-hours { font-size: 8.5px; line-height: 16px; margin-top: 6px; }
+.sp-hours-row { display: flex; }
+.sp-hours-day { flex: 0 0 77px; }
+.sp-address { font-size: 8.5px; margin-top: 10px; }
+.sp-line { font-size: 8.5px; line-height: 17px; }
+.sp-dot { padding: 0 2px; }
+.sp-tel { color: inherit; text-decoration: none; }
+.sp-contact { margin-top: 2px; margin-bottom: 7px; }
+.sp-contact-role { font-weight: 700; font-size: 8px; line-height: 12px; }
+.sp-contact .sp-line { line-height: 14px; }
+.sp-footer { background: var(--sp-navy); color: #fff; min-height: 55px; display: flex; align-items: center; justify-content: center; padding: 8px 120px;
+  font-family: "Times New Roman", Times, serif; font-style: italic; font-size: 9.5px; line-height: 16px; text-align: center; margin-top: auto; }
+.sp-footer p { margin: 0; }
+
+/* Phones: one column, larger type, no fixed page height. */
+@media (max-width: 660px) {
+  .sp-page.sp-responsive { width: 100%; min-height: 0; }
+  .sp-responsive .sp-header { height: auto; display: flex; flex-direction: column-reverse; }
+  .sp-responsive .sp-header-img { position: static; width: 100%; height: auto; aspect-ratio: 316 / 111; }
+  .sp-responsive .sp-title-block { position: static; width: auto; padding: 18px 16px 14px; }
+  .sp-responsive .sp-ward { font-size: 30px; line-height: 32px; }
+  .sp-responsive .sp-church { font-size: 10px; line-height: 13px; }
+  .sp-responsive .sp-meeting { font-size: 14px; letter-spacing: 4px; }
+  .sp-responsive .sp-date { font-size: 13px; line-height: 17px; }
+  .sp-responsive .sp-kind { font-size: 12px; line-height: 15px; }
+  .sp-responsive .sp-body { flex-direction: column; padding: 0 12px 14px; gap: 14px; }
+  .sp-responsive .sp-left, .sp-responsive .sp-right { width: 100%; flex: 1 1 auto; }
+  .sp-responsive .sp-right { gap: 12px; }
+  .sp-responsive .sp-bar { height: auto; min-height: 32px; line-height: 32px; font-size: 14px; }
+  .sp-responsive .sp-row { padding: 10px 0 7px; }
+  .sp-responsive .sp-row .sp-label { flex: 0 0 42%; }
+  .sp-responsive .sp-label, .sp-responsive .sp-hymns .sp-label { font-size: 11px; }
+  .sp-responsive .sp-hymns .sp-label { flex: 0 0 64px; }
+  .sp-responsive .sp-value, .sp-responsive .sp-hymn-lines { font-size: 14px; }
+  .sp-responsive .sp-text { font-size: 15px; }
+  .sp-responsive .sp-panel { padding: 12px 14px 14px; }
+  .sp-responsive .sp-panel-title, .sp-responsive .sp-panel-title-sm { font-size: 14px; }
+  .sp-responsive .sp-ann { font-size: 14px; line-height: 19px; margin-bottom: 8px; }
+  .sp-responsive .sp-ann-title { font-size: 15px; }
+  .sp-responsive .sp-ann-qr { position: static; width: 96px; height: 96px; margin-top: 6px; }
+  .sp-responsive .sp-panel-ann:has(.sp-ann-qr) .sp-ann { padding-right: 0; }
+  .sp-responsive .sp-hours, .sp-responsive .sp-address, .sp-responsive .sp-line { font-size: 14px; line-height: 22px; }
+  .sp-responsive .sp-hours-day { flex: 0 0 110px; }
+  .sp-responsive .sp-contact-role { font-size: 12px; line-height: 16px; }
+  .sp-responsive .sp-contact .sp-line { line-height: 20px; }
+  .sp-responsive .sp-tel { text-decoration: underline; text-underline-offset: 2px; }
+  .sp-responsive .sp-footer { padding: 16px 18px; font-size: 14px; line-height: 21px; }
+}
+
+/* Bish 1.3.64 (Duane 2026-12-12 6:13 PM [pt955u]): values from the Sunday card are read-only blue text, not fields. */
+.sp-card-value { color: #1D4ED8; font-weight: 600; font-size: 0.875rem; line-height: 1.35rem; padding: 0.25rem 0.125rem; min-height: 1.5rem; overflow-wrap: anywhere; }
+#sp-v-middle { font-size: 0.8125rem; }
+.sp-card-ann + .sp-card-ann { margin-top: 0.5rem; }
+.sp-card-note { color: #1D4ED8; }
+
+/* Bish 1.3.65 / Home 1.2.102 (Duane 2026-12-12 [pt974u]): Portuguese view. "EN" marks a line left in English; the
+   computer-assisted translation note sits under the scripture band. */
+.sp-en { display: inline-block; margin-left: 4px; padding: 0 3px; border: 1px solid currentColor; border-radius: 3px; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; font-size: 7px; line-height: 10px; font-weight: 700; font-style: normal; letter-spacing: .3px; vertical-align: 1px; opacity: .65; }
+.sp-mt-note { margin: 0; padding: 0 10px 5px; background: var(--sp-navy); color: rgba(255, 255, 255, .82); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; font-size: 7px; line-height: 10px; text-align: center; }
+/* 1.3.65: longer Portuguese labels ("Organista ou pianista") keep a gap before the name */
+.sp-page[lang^="pt"] .sp-row .sp-label { padding-right: 6px; }
+@media (max-width: 660px) { .sp-responsive .sp-en { font-size: 9px; line-height: 12px; } .sp-responsive .sp-mt-note { font-size: 10px; line-height: 14px; padding: 2px 14px 10px; } }
+
+/* 1.3.68 (Duane t993u): announcement image, right-aligned beside the announcement text */
+.sp-ann-withimg { display: flex; align-items: flex-start; gap: 6px; }
+.sp-ann-withimg .sp-ann-txt { flex: 1 1 auto; min-width: 0; }
+.sp-ann-img { flex: 0 0 auto; width: 62px; height: auto; max-height: 78px; object-fit: contain; align-self: flex-start; image-rendering: pixelated; }
+.sp-responsive .sp-ann-img { width: 110px; max-height: 140px; }
