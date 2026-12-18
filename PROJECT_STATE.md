@@ -1,5 +1,12 @@
 # Blackstone Ward homepage project state
 
+**Follow-up, Code Complete, local only (2026-12-18 ~3:25 PM MT, still v1.2.104 — not deployed anywhere yet): Duane 3:15 PM MT t1006u "Self attested should be treated as Attended"**
+- `functions/td.js`: the public copy `td_public/2026` labels a Self Attested slot "attended", the same as Attended, so the public /td page locks it like an Attended slot. `tdReschedule` refuses a move for a Self Attested household, as it does for Attended. Functions are not deployed.
+
+**Code Complete, local only (2026-12-18 ~3:05 PM MT): v1.2.104** (Duane 2:59 PM MT t1004u). Public /td page shows a slot's Venue (Office / Zoom / Phone) when set; nothing when not set. functions/td.js copies venue into td_public/2026 — needs a separate functions deploy approval. Goes with Bish 1.3.70. Not staged, not committed. Backup zzBackups/BW_Home/20261218-1500_pre_1.2.103/.
+
+**PRODUCTION 1.2.103 LIVE 9:28:08 AM ET 2026-12-13** (Duane t999u 9:17 AM + t1001u 9:24 AM "Go live for everything" [pt1001u]): merged chuck/2026-12-12-home-program-page -> main @ 1159159 (PR #34, commit d466b35), annotated tag v1.2.103, pushed. Hosting only: 'cd BW_Home && firebase deploy --only hosting:blackstoneward --project blackstoneward-b861c', site blackstoneward-b861c, production version cf1b0b8388be3472, release 1797172088488000. 40/40 files match main on blackstoneward.org and blackstoneward-b861c.web.app; v1.2.103 in WebKit 390/430 and Chrome 1280; stubbed /program (EN/PT, image, contacts) passes. Rollback to 1.2.100: firebase hosting:clone blackstoneward-b861c:17f27808236782dc blackstoneward-b861c:live --project blackstoneward-b861c. No rules, no functions, no Firestore writes.
+
 **STAGED 9:21:09-9:21:14 AM ET 2026-12-13 — Home v1.2.103 (Duane 9:19 AM ET t1000u "stage home 1.2.103 now"; staging only, hosting only): staging version `24892131da261eb2`, release `1797171673503000`; 40/40 files match local on test-blackstoneward.web.app and test.blackstoneward.org; site shows v1.2.103 (WebKit 390/430, Chrome 1280). This replaced Bish 1.3.69 on the test site. Rollback to Bish 1.3.69: `firebase hosting:clone test-blackstoneward:f88bae82998fdd2d test-blackstoneward:live --project blackstoneward-b861c`. No rules/functions, no Firestore writes, no commit, no production (blackstoneward.org still v1.2.100).**
 
 **1.2.103 Code Complete, local only (2026-12-13 8:52 AM ET; Duane t993u):** public /program page shows an announcement image beside the announcement text (English and Portuguese). Not staged.

@@ -523,7 +523,7 @@
         <span>•</span>
         <a href="/calendar/" class="hover:underline">Calendar</a>
         <span>•</span>
-        <span id="footer-version">v1.2.103</span>
+        <span id="footer-version">v1.2.104</span>
       </div>
     </div>
   </footer>
@@ -1608,6 +1608,7 @@
                 </span>
                 <div class="min-w-0">
                   <span class="text-xs sm:text-sm font-bold text-emerald-800 block">Open Interview Slot</span>
+                  ${['Office', 'Zoom', 'Phone'].includes(slot.venue) ? `<span class="text-xs font-semibold text-[#152548] block" data-td-venue-display>Venue: ${escapeHtml(slot.venue)}</span>` : ''}
                   ${isPastCard ? '' : '<span class="text-[11px] text-emerald-700 block">Click to request this time slot for your family</span>'}
                 </div>
               </div>
@@ -1646,6 +1647,7 @@
                   <div class="text-xs text-[#536484] leading-snug line-clamp-2">
                     ${highlightMatch(slot.members, q)}
                   </div>
+                  ${['Office', 'Zoom', 'Phone'].includes(slot.venue) ? `<div class="text-xs font-semibold text-[#152548] leading-snug" data-td-venue-display>Venue: ${escapeHtml(slot.venue)}</div>` : ''}
                 </div>
               </div>
               ${isLockedSlot ? '' : `

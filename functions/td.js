@@ -50,14 +50,17 @@ const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : undefined)
 function clean(o) { for (const k of Object.keys(o)) if (o[k] === undefined) delete o[k]; return o; }
 function publicSlot(sl) {
   const open = isSlotTdOpen(sl);
-  const status = sl.status === 'attended' ? 'attended' : (open ? 'open' : 'scheduled');
+  // 1.2.104 (Duane 3:15 PM MT t1006u): Self Attested is treated as Attended, so the public copy labels it attended
+  const status = (sl.status === 'attended' || sl.status === 'self_attested') ? 'attended' : (open ? 'open' : 'scheduled');
   return clean({
     slotIndex: num(sl.slotIndex), time: str(sl.time, 40), startTime24: str(sl.startTime24, 5),
     durationMinutes: num(sl.durationMinutes), available: open, tdOpen: true, interviewTypes: ['TD'], status,
     // v1.2.1 (Duane voice 10:46 PM ET): household name on booked slots only (no id, email or notes)
     household: (open ? '' : String(sl.household || '').trim().slice(0, 80)) || undefined,
     // v1.2.2 (Duane chat 10:50 PM ET): member names under the household, as the pre-1.2.0 page showed
-    members: (open ? '' : String(sl.members || '').trim().slice(0, 300)) || undefined
+    members: (open ? '' : String(sl.members || '').trim().slice(0, 300)) || undefined,
+    // 2026-12-18 (Duane 2:59 PM MT t1004u): the slot's Venue (Office / Zoom / Phone) set in the Bish Interview Manager; omitted when not set
+    venue: ['Office', 'Zoom', 'Phone'].includes(sl.venue) ? sl.venue : undefined
   });
 }
 function publicView(data, year) {
@@ -164,7 +167,7 @@ function planMove(data, input, now = new Date()) {
   if (!matched.length) throw new TdError(403, 'email-mismatch', `That email does not match the one on file for this household. Use the household email the bishopric has on file, or ${CONTACT_MSG.charAt(0).toLowerCase()}${CONTACT_MSG.slice(1)}`);
   if (matched.length > 1) throw new TdError(409, 'ambiguous-household', `More than one household matches. ${CONTACT_MSG}`);
   const [key, mine] = matched[0];
-  if (mine.some(e => e.kind === 'slot' && e.rec.status === 'attended')) throw new TdError(409, 'already-attended', `Our records show this household's interview already took place. ${CONTACT_MSG}`);
+  if (mine.some(e => e.kind === 'slot' && (e.rec.status === 'attended' || e.rec.status === 'self_attested'))) throw new TdError(409, 'already-attended', `Our records show this household's interview already took place. ${CONTACT_MSG}`);
 
   const next = JSON.parse(JSON.stringify(data));
   const sIdx = next.sundays.findIndex(s => s.date === input.date);
