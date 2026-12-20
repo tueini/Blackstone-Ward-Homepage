@@ -371,14 +371,19 @@ function layoutLeft(doc, p, k, draw) {
     doc.setFont("helvetica", "normal"); doc.setFontSize(9.5);
     const numW = Math.max(...hs.map(h => (h.num ? doc.getTextWidth(h.num) : 0)));
     let base = y + 19 * k;
+    // 1.3.76 / Home 1.2.105 (Duane 2026-12-20): long hymn lines (e.g. English + Portuguese titles) wrap onto more lines instead of being cut off.
+    const textX = 91 + (numW ? numW + 5.5 : 0);
+    const maxW = 342 - textX;
     hs.forEach((h, i) => {
+      const wrapped = doc.splitTextToSize(h.title, maxW);
       if (draw) {
         doc.setTextColor(...NAVY);
         if (i === 0) { doc.setFont("helvetica", "bold"); doc.setFontSize(8); doc.text(String(label), 34, base); }
         doc.setFont("helvetica", "normal"); doc.setFontSize(9.5);
         if (h.num) doc.text(h.num, 91, base);
-        doc.text(doc.splitTextToSize(h.title, 250 - numW)[0] || "", 91 + (numW ? numW + 5.5 : 0), base);
+        wrapped.forEach((line, j) => doc.text(line, textX, base + j * 11.5));
       }
+      base += (wrapped.length - 1) * 11.5;
       if (i < hs.length - 1) base += 22 * k;
     });
     y = base + 9 * k;
@@ -424,15 +429,20 @@ function layoutRight(doc, p, k, draw, qr) {
   const W = R_W - 24;
   const panel = (title, color, titleSize, body) => {
     const top = y;
-    const startY = top + 41 * k;
+    // 1.3.76 / Home 1.2.105 (Duane 2026-12-20): long panel titles (e.g. Portuguese "Horário do Centro de História da Família") wrap inside the panel.
+    doc.setFont("times", "bold"); doc.setFontSize(titleSize);
+    const titleLines = doc.splitTextToSize(String(title).toUpperCase(), W);
+    const titleLH = titleSize + 2.5;
+    const titleExtra = (titleLines.length - 1) * titleLH;
+    const startY = top + 41 * k + titleExtra;
     const bottom = body(startY, false);
     if (draw) {
       doc.setFillColor(...color);
       doc.roundedRect(R_X, top, R_W, bottom - top, 6, 6, "F");
       doc.setFont("times", "bold"); doc.setFontSize(titleSize); doc.setTextColor(...NAVY);
-      doc.text(String(title).toUpperCase(), IN, top + 18);
+      titleLines.forEach((line, i) => doc.text(line, IN, top + 18 + i * titleLH));
       doc.setDrawColor(...RULE); doc.setLineWidth(0.75);
-      doc.line(IN, top + 24, R_X + R_W - 12, top + 24);
+      doc.line(IN, top + 24 + titleExtra, R_X + R_W - 12, top + 24 + titleExtra);
       body(startY, true);
     }
     y = bottom + 12.5;
