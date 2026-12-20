@@ -24,11 +24,11 @@ import {
   onAuthStateChanged,
   signOut
 } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
-import { enrollCloudPasskey, loginWithCloudPasskey, loginWithLeaderPassword, setLeaderPassword, PASSKEY_SIGNIN_REQUIRED_MSG } from "../js/passkey-client.js?v=1.2.104";
-import { issueSsoTicket, redeemSsoTicket, markSsoSession, clearSsoSessionMark, ssoSessionEnded, revokeSsoTicket, clearLegacySsoCookie } from "../js/sso-client.js?v=1.2.104"; // v1.2.100 SSO tickets
+import { enrollCloudPasskey, loginWithCloudPasskey, loginWithLeaderPassword, setLeaderPassword, PASSKEY_SIGNIN_REQUIRED_MSG } from "../js/passkey-client.js?v=1.2.105";
+import { issueSsoTicket, redeemSsoTicket, markSsoSession, clearSsoSessionMark, ssoSessionEnded, revokeSsoTicket, clearLegacySsoCookie } from "../js/sso-client.js?v=1.2.105"; // v1.2.100 SSO tickets
 // v1.2.58: seats, labels, orgs and areas come from the vendored BW_Platform permissions module (generated from the
 // master sheet, copied in with a checksum check). Do not hand-edit public/js/permissions/.
-import * as Access from "../js/permissions/access.js?v=1.2.104";
+import * as Access from "../js/permissions/access.js?v=1.2.105";
 import {
   catalogFromPermissions,
   catalogFromFirestoreDocs,
@@ -41,7 +41,7 @@ import {
   buildRoleDocFields,
   recomputeGroups,
   rcSeq
-} from "../js/permissions/calling-dropdown.js?v=1.2.104";
+} from "../js/permissions/calling-dropdown.js?v=1.2.105";
 
 const firebaseConfig = {
   apiKey: "AIzaSyDrWB07WNqObtjiZb_NntJQZ0dhHyLRBas",

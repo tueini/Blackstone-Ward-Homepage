@@ -5,7 +5,7 @@
 // safely stay in English and carry a small "EN" mark; a computer-assisted translation note is shown under the program.
 // The QR code on the chapel doors opens this page with a secret code. No valid code, no Firestore, nothing loaded.
 // The record is sacrament_program_public/<code>: get-only (the collection cannot be listed), written only by the General Bishopric.
-import * as SP from "./sacrament-program-core.js?v=1.2.104";
+import * as SP from "./sacrament-program-core.js?v=1.2.105";
 
 // Same web config and project (blackstoneward-b861c) as the rest of the ward site (js/home.js).
 const firebaseConfig = {
