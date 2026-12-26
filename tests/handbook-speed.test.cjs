@@ -296,10 +296,10 @@ describe('1.4.23: tightened PII / person-name filter (Handbook phrases allowed, 
     }
   });
 
-  it('does not change computeCacheVersion for the live 1.4.22 inputs', () => {
+  it('pins computeCacheVersion for the live inputs (1.4.24 prompt changes the hash)', () => {
     const idx = ha.buildIndex(rawIndex);
     const key = idx.syntheticQuestionsUpdatedAt ? `${idx.builtAt}|${idx.syntheticQuestionsUpdatedAt}` : idx.builtAt;
-    assert.equal(hc.computeCacheVersion(ha.MODEL, key, ha.SYSTEM_PROMPT), 'gemma4:31b-mlx|2026-12-26T02:10:39.511Z|2026-12-26T02:11:04.487Z|7d28a2bb0575');
+    assert.equal(hc.computeCacheVersion(ha.MODEL, key, ha.SYSTEM_PROMPT), 'gemma4:31b-mlx|2026-12-26T02:10:39.511Z|2026-12-26T02:11:04.487Z|58ea7d6e6d1b');
   });
 });
 
@@ -625,6 +625,72 @@ describe('Optimization 1: Exact + Semantic Q&A Cache', () => {
     assert.ok(hit1 && hit1.entry.answer === 'Cached answer from Firestore.');
     const hit2 = await cache2.lookupExact('handbook', 'who can pass the sacrament', v2);
     assert.equal(hit2, null, 'Different cacheVersion must not match');
+  });
+});
+
+// ---------- 1d. 1.4.24: margin-guarded semantic cache lookup (Duane [pt1068u]) ----------
+describe('1.4.24: margin-guarded semantic cache lookup', () => {
+  const version = 'v-test';
+  // Query vector [1, 0]; a cached vector [c, sqrt(1 - c^2)] has cosine c with it.
+  const query = Float32Array.from([1, 0]);
+  const vecFor = (c) => Float32Array.from([c, Math.sqrt(1 - c * c)]);
+  async function cacheWith(scores) {
+    const cache = hc.createQaCache({});
+    let i = 0;
+    for (const c of scores) {
+      await cache.put({ scope: 'handbook', question: 'Cached question ' + (i++) + '?', version, answer: 'Answer for cosine ' + c + '.', sources: [], qvec: vecFor(c) });
+    }
+    return cache;
+  }
+
+  it('exports the margin constants and keeps the 0.95 direct threshold', () => {
+    assert.equal(hc.SEMANTIC_CACHE_THRESHOLD, 0.95);
+    assert.equal(hc.SEMANTIC_MARGIN_THRESHOLD, 0.83);
+    assert.equal(hc.SEMANTIC_MIN_MARGIN, 0.10);
+  });
+
+  it('hits when best is 0.834 and runner-up is 0.703 (margin 0.131 >= 0.10)', async () => {
+    const cache = await cacheWith([0.834, 0.703, 0.55]);
+    const hit = await cache.lookupSemantic('handbook', query, version);
+    assert.ok(hit, 'Expected a margin-guarded semantic hit');
+    assert.equal(hit.hit, 'semantic');
+    assert.ok(Math.abs(hit.similarity - 0.834) < 1e-5, 'similarity ' + hit.similarity);
+    assert.ok(Math.abs(hit.margin - 0.131) < 1e-5, 'margin ' + hit.margin);
+    assert.equal(hit.entry.answer, 'Answer for cosine 0.834.');
+  });
+
+  it('misses when best is 0.86 and runner-up is 0.80 (margin 0.06 < 0.10)', async () => {
+    const cache = await cacheWith([0.86, 0.80]);
+    assert.equal(await cache.lookupSemantic('handbook', query, version), null);
+  });
+
+  it('misses when best is 0.82, below the 0.83 floor, even with a wide margin', async () => {
+    const cache = await cacheWith([0.82, 0.50]);
+    assert.equal(await cache.lookupSemantic('handbook', query, version), null);
+  });
+
+  it('single cached entry: 0.86 misses, 0.96 hits', async () => {
+    const low = await cacheWith([0.86]);
+    assert.equal(await low.lookupSemantic('handbook', query, version), null, 'Single entry below 0.95 must miss');
+    const high = await cacheWith([0.96]);
+    const hit = await high.lookupSemantic('handbook', query, version);
+    assert.ok(hit, 'Single entry at 0.96 must hit');
+    assert.ok(Math.abs(hit.similarity - 0.96) < 1e-5);
+    assert.equal(hit.margin, null);
+  });
+
+  it('still hits at >= 0.95 even when the runner-up is close', async () => {
+    const cache = await cacheWith([0.97, 0.965]);
+    const hit = await cache.lookupSemantic('handbook', query, version);
+    assert.ok(hit);
+    assert.equal(hit.entry.answer, 'Answer for cosine 0.97.');
+  });
+
+  it('ignores entries from another scope or cache version when counting candidates', async () => {
+    const cache = await cacheWith([0.86]);
+    await cache.put({ scope: 'site', question: 'Other scope?', version, answer: 'Site answer.', sources: [], qvec: vecFor(0.2) });
+    await cache.put({ scope: 'handbook', question: 'Other version?', version: 'v-other', answer: 'Other version answer.', sources: [], qvec: vecFor(0.2) });
+    assert.equal(await cache.lookupSemantic('handbook', query, version), null, 'Only one handbook candidate for this version, so 0.86 must miss');
   });
 });
 

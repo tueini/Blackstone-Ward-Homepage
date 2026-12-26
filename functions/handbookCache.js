@@ -7,6 +7,9 @@ const crypto = require('node:crypto');
 
 const CACHE_COLLECTION = 'horus_qa_cache';
 const SEMANTIC_CACHE_THRESHOLD = 0.95;
+// 1.4.24: a paraphrase below 0.95 still hits when it scores >= 0.83 and leads the runner-up by >= 0.10 (needs at least 2 candidates).
+const SEMANTIC_MARGIN_THRESHOLD = 0.83;
+const SEMANTIC_MIN_MARGIN = 0.10;
 const CACHE_MAX_ENTRIES = 500;
 const CACHE_REFRESH_MS = 5 * 60 * 1000;
 
@@ -434,18 +437,30 @@ function createQaCache({
     let best = null;
     let bestKey = null;
     let bestCos = -1;
+    let secondCos = -1;
+    let candidateCount = 0;
     for (const [mapKey, entry] of entries.entries()) {
       if (entry.version !== version || entry.scope !== sc || !entry.vec) continue;
+      candidateCount++;
       const cos = dotNormalized(entry.vec, qvec);
-      if (cos >= threshold && cos > bestCos) {
+      if (cos > bestCos) {
+        secondCos = bestCos;
         bestCos = cos;
         best = entry;
         bestKey = mapKey;
+      } else if (cos > secondCos) {
+        secondCos = cos;
       }
     }
     if (!best) return null;
+    // 1.4.24: high-confidence direct hit (>= threshold, even with a single cached entry), or a clear
+    // paraphrase (>= 0.83) that leads the runner-up by >= 0.10 when at least 2 candidates exist.
+    const margin = bestCos - secondCos;
+    const directHit = bestCos >= threshold;
+    const marginHit = candidateCount >= 2 && bestCos >= SEMANTIC_MARGIN_THRESHOLD && margin >= SEMANTIC_MIN_MARGIN;
+    if (!directHit && !marginHit) return null;
     touch(bestKey, best);
-    return { hit: 'semantic', similarity: bestCos, entry: best };
+    return { hit: 'semantic', similarity: bestCos, margin: candidateCount >= 2 ? margin : null, entry: best };
   }
 
   function put({ scope, question, version, answer, sources, truncated = false, partial = false, covered = true, qvec = null }) {
@@ -501,6 +516,8 @@ function createQaCache({
 module.exports = {
   CACHE_COLLECTION,
   SEMANTIC_CACHE_THRESHOLD,
+  SEMANTIC_MARGIN_THRESHOLD,
+  SEMANTIC_MIN_MARGIN,
   CACHE_MAX_ENTRIES,
   CACHE_REFRESH_MS,
   containsPiiOrPersonName,
