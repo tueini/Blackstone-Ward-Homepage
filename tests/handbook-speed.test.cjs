@@ -299,7 +299,7 @@ describe('1.4.23: tightened PII / person-name filter (Handbook phrases allowed, 
   it('pins computeCacheVersion for the live inputs (1.4.24 prompt changes the hash)', () => {
     const idx = ha.buildIndex(rawIndex);
     const key = idx.syntheticQuestionsUpdatedAt ? `${idx.builtAt}|${idx.syntheticQuestionsUpdatedAt}` : idx.builtAt;
-    assert.equal(hc.computeCacheVersion(ha.MODEL, key, ha.SYSTEM_PROMPT), 'gemma4:31b-mlx|2026-12-26T02:10:39.511Z|2026-12-26T02:11:04.487Z|d029c7693b00');
+    assert.equal(hc.computeCacheVersion(ha.MODEL, key, ha.SYSTEM_PROMPT), 'gemma4:31b-mlx|2026-12-26T02:10:39.511Z|2026-12-26T02:11:04.487Z|58ea7d6e6d1b');
   });
 });
 
