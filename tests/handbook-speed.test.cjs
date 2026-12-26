@@ -541,3 +541,83 @@ describe('Optimization 3: Dynamic num_ctx sizing & direct-section embedding shor
     assert.equal(ha.shouldSkipEmbedding(realIndex, 'What does 38.6.23 say?', [{ role: 'user', content: 'prev' }]), false);
   });
 });
+// ---------- 5. 1.4.22: Streaming disconnect listener ----------
+describe('1.4.22: streaming disconnect listener uses res close, not req close', () => {
+  const { EventEmitter } = require('node:events');
+  function makeStreamHandler(fetchImpl, logs = []) {
+    return ha.makeHandler({
+      db: makeMockDb(),
+      admin: makeMockAdmin(),
+      setCorsHeaders: () => {},
+      isAllowedOrigin: () => true,
+      getSecrets: () => ({ id: 'id', secret: 'sec' }),
+      index: rawIndex,
+      siteIndex: { hubs: [] },
+      embeddings: false,
+      log: (_, obj) => logs.push(obj),
+      fetchImpl
+    });
+  }
+  const ndjsonFetch = async () => ({
+    status: 200, headers: new Headers({ 'content-type': 'application/x-ndjson' }),
+    body: makeNdjsonStream([
+      JSON.stringify({ message: { content: 'Deacons, teachers, ' }, done: false }),
+      JSON.stringify({ message: { content: 'and priests may pass the sacrament.' }, done: false }),
+      JSON.stringify({ message: { content: '\nSource: 18.9.2 Passing the Sacrament' }, done: false }),
+      JSON.stringify({ message: { content: '' }, done: true, eval_count: 18, done_reason: 'stop' })
+    ])
+  });
+
+  it('does not abort streaming when req emits close right after the handler starts (Node 22 POST body finished)', { timeout: 5000 }, async () => {
+    const logs = [];
+    let seenSignal = null;
+    const handler = makeStreamHandler(async (url, init) => { seenSignal = init.signal; return ndjsonFetch(); }, logs);
+    const req = Object.assign(new EventEmitter(), {
+      method: 'POST', headers: { authorization: 'Bearer tok' },
+      body: { scope: 'handbook', question: 'Who can pass the sacrament?', stream: true }
+    });
+    const res = makeMockRes();
+    const pending = handler(req, res);
+    req.emit('close'); // Node 22 fires this once the POST body has been read
+    await pending;
+    const frames = res.chunks.join('').split('\n\n').filter(Boolean);
+    const deltas = frames.filter(f => f.startsWith('event: delta'));
+    const doneFrame = frames.find(f => f.startsWith('event: done'));
+    assert.ok(deltas.length >= 1, 'Expected delta SSE events after req close');
+    assert.ok(doneFrame, 'Expected final done SSE event after req close');
+    assert.equal(seenSignal ? seenSignal.aborted : false, false, 'req close must not abort the upstream call');
+    assert.equal(res.writableEnded, true, 'Streaming response must be ended');
+    assert.notEqual(logs[logs.length - 1].outcome, 'client-abort');
+  });
+
+  it('aborts the upstream signal and ends the response when res emits close before the response ends', { timeout: 5000 }, async () => {
+    const logs = [];
+    let seenSignal = null;
+    let markStarted;
+    const started = new Promise((resolve) => { markStarted = resolve; });
+    const handler = makeStreamHandler(async (url, init) => {
+      seenSignal = init.signal;
+      markStarted();
+      return new Promise((resolve, reject) => {
+        const fail = () => { const e = new Error('aborted'); e.name = 'AbortError'; reject(e); };
+        if (init.signal && init.signal.aborted) return fail();
+        if (init.signal) init.signal.addEventListener('abort', fail, { once: true });
+      });
+    }, logs);
+    const resEmitter = new EventEmitter();
+    const res = makeMockRes();
+    res.on = resEmitter.on.bind(resEmitter);
+    const pending = handler({
+      method: 'POST', headers: { authorization: 'Bearer tok' },
+      body: { scope: 'handbook', question: 'Who can pass the sacrament?', stream: true }
+    }, res);
+    await started;
+    assert.equal(res.writableEnded, false);
+    resEmitter.emit('close'); // real client disconnect while the answer is still generating
+    await pending;
+    assert.ok(seenSignal, 'Upstream chat call should have started');
+    assert.equal(seenSignal.aborted, true, 'res close before end must abort the upstream signal');
+    assert.equal(res.writableEnded, true, 'Aborted streaming response must still be ended');
+    assert.equal(logs[logs.length - 1].outcome, 'client-abort');
+  });
+});

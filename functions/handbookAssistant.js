@@ -972,8 +972,9 @@ function makeHandler({ db, admin, setCorsHeaders, isAllowedOrigin, getSecrets, f
     let sseStarted = false;
     let clientClosed = false;
     const clientAbort = new AbortController();
-    if (req && typeof req.on === 'function') {
-      req.on('close', () => {
+    // 1.4.22: listen on the response, not the request. On Node 22 / Cloud Run, req 'close' fires as soon as the POST body is read, which aborted every streaming answer.
+    if (res && typeof res.on === 'function') {
+      res.on('close', () => {
         if (!res.writableEnded) {
           clientClosed = true;
           clientAbort.abort();
@@ -1190,6 +1191,7 @@ function makeHandler({ db, admin, setCorsHeaders, isAllowedOrigin, getSecrets, f
           meta.outcome = 'client-abort';
           meta.ms = Date.now() - t0;
           log('info', meta);
+          if (!res.writableEnded && typeof res.end === 'function') res.end();
           return res;
         }
         if (!up.ok) return unavailable(up.cls, up.status);
