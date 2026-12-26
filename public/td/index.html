@@ -124,9 +124,26 @@
     </div>
   </header>
 
+  <!-- ======================== CLOSED-SEASON NOTICE (Default outside active TD window) ======================== -->
+  <section id="td-closed-screen"
+    class="flex-1 flex flex-col items-center justify-center px-6 py-16 sm:py-24 text-center bg-[#FAF6EF]"
+    aria-labelledby="td-closed-heading">
+    <div class="w-full max-w-xl mx-auto flex flex-col items-center">
+      <img src="/assets/ward-logo.png" alt="Blackstone Ward"
+        class="w-44 sm:w-56 h-auto object-contain mx-auto">
+      <p id="td-closed-heading"
+        class="mt-10 sm:mt-12 text-xl sm:text-2xl font-serif font-bold text-[#152548] leading-snug">
+        Tithing Declaration interviews are no longer being held.
+      </p>
+      <p class="mt-8 sm:mt-10 text-sm sm:text-base text-[#536484] leading-relaxed max-w-md">
+        We will announce the next tithing declarations in Blackstone Ward Sacrament Meeting.
+      </p>
+    </div>
+  </section>
+
   <!-- ======================== PARTICIPANT LAST NAME PROMPT GATE ======================== -->
   <section id="td-gate-screen"
-    class="parallax flex-1 flex flex-col items-center justify-start px-4 pt-10 sm:pt-16 pb-48 min-h-[135vh] relative overflow-hidden">
+    class="hidden parallax flex-1 flex flex-col items-center justify-start px-4 pt-10 sm:pt-16 pb-48 min-h-[135vh] relative overflow-hidden">
     <div class="td-parallax-bg" id="td-gate-scene-image" aria-hidden="true"></div>
     <div class="scene-wash" aria-hidden="true"></div>
 
@@ -523,7 +540,7 @@
         <span>•</span>
         <a href="/calendar/" class="hover:underline">Calendar</a>
         <span>•</span>
-        <span id="footer-version">v1.2.105</span>
+        <span id="footer-version">v1.2.106</span>
       </div>
     </div>
   </footer>
@@ -1297,7 +1314,7 @@
 
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
-    import { getFirestore, doc, onSnapshot } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+    import { getFirestore, doc, getDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
 
     const firebaseConfig = {
       apiKey: "AIzaSyDrWB07WNqObtjiZb_NntJQZ0dhHyLRBas",
@@ -1320,7 +1337,73 @@
     // v1.2.73 (Duane voice 10:06 PM ET): moves go through the tdReschedule Function (household name + email on file are
     // checked on the server); the page reads only the sanitized public view td_public/2026 (no names, members or emails).
     const TD_API_URL = 'https://us-central1-blackstoneward-b861c.cloudfunctions.net/tdReschedule';
-    const TD_PUBLIC_DOC = ['td_public', '2026'];
+    let TD_PUBLIC_DOC = ['td_public', '2026'];
+    const TD_SEASON_PUBLIC_DOC = ['home_content', 'td_season_public'];
+    let tdSeasonOpen = false;
+    let scheduleLoaded = false;
+
+    function todayEasternIso(now = new Date()) {
+      const parts = new Intl.DateTimeFormat('en-CA', {
+        timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit'
+      }).formatToParts(now);
+      const get = (t) => parts.find(p => p.type === t)?.value || '';
+      return `${get('year')}-${get('month')}-${get('day')}`;
+    }
+
+    function isTdSeasonActive(tdSeason, now = new Date()) {
+      if (!tdSeason || typeof tdSeason !== 'object') return false;
+      const ov = String(tdSeason.override || 'auto').toLowerCase();
+      if (ov === 'force_on') return true;
+      if (ov === 'force_off') return false;
+      const start = String(tdSeason.startDate || '').trim();
+      const end = String(tdSeason.endDate || '').trim();
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(start) || !/^\d{4}-\d{2}-\d{2}$/.test(end)) return false;
+      if (start > end) return false;
+      const today = todayEasternIso(now);
+      return today >= start && today <= end;
+    }
+
+    function applyTdSeasonState(tdSeason) {
+      const active = isTdSeasonActive(tdSeason);
+      tdSeasonOpen = active;
+      const closedEl = document.getElementById('td-closed-screen');
+      const gateEl = document.getElementById('td-gate-screen');
+      const appEl = document.getElementById('td-schedule-app');
+      if (active) {
+        const yr = String(tdSeason?.year || '2026');
+        TD_PUBLIC_DOC = ['td_public', yr];
+        if (closedEl) closedEl.classList.add('hidden');
+        if (loggedInHousehold) {
+          if (gateEl) gateEl.classList.add('hidden');
+          if (appEl) appEl.classList.remove('hidden');
+        } else {
+          if (gateEl) gateEl.classList.remove('hidden');
+          if (appEl) appEl.classList.add('hidden');
+        }
+        if (!scheduleLoaded) {
+          scheduleLoaded = true;
+          loadScheduleData();
+        }
+      } else {
+        if (closedEl) closedEl.classList.remove('hidden');
+        if (gateEl) gateEl.classList.add('hidden');
+        if (appEl) appEl.classList.add('hidden');
+      }
+    }
+
+    function watchTdSeasonStatus() {
+      applyTdSeasonState(null); // default closed until Firestore confirms active
+      if (!db) return;
+      try {
+        onSnapshot(
+          doc(db, ...TD_SEASON_PUBLIC_DOC),
+          (snap) => { applyTdSeasonState(snap.exists() ? snap.data() : null); },
+          () => { applyTdSeasonState(null); }
+        );
+      } catch (_) {
+        applyTdSeasonState(null);
+      }
+    }
 
     let scheduleData = null;
     let activeSundayFilter = 'all'; // 'all' or ISO date e.g. '2026-11-01'
@@ -2604,7 +2687,7 @@
 
     document.addEventListener('DOMContentLoaded', () => {
       initGateSeasonalParallax();
-      loadScheduleData();
+      watchTdSeasonStatus();
 
       // Participant Last Name Gate Form
       const gateForm = document.getElementById('td-gate-form');
