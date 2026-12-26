@@ -4,12 +4,11 @@
   "created": "2026-12-25",
   "usageNote": "TEST KEY / EVAL SET ONLY. Expected answers and Bishop authoritative notes are NEVER fed to Horus as runtime answers; Horus answers from the official General Handbook text. Only covered, non-PII questions (and paraphrase variants) are attached as syntheticQuestions in functions/handbook-index.json for retrieval.",
   "source": "/Users/dharris/Documents/0Callegra/0AI/Research/Joe&Team/Horus_Handbook_Questions/handbook_questions_verified.xlsx",
-  "indexBuiltAt": "2026-12-08T20:18:43.366Z",
-  "lowConfidenceRuleSource": "Row 7 'Additional Answer from Bishop' (<Note to Chuck: apply this statement to all answers with a low confidence level.>)",
+  "indexBuiltAt": "2026-12-26T02:10:39.511Z",
   "counts": {
     "total": 211,
-    "covered": 171,
-    "coveredUnindexedChapter": 2,
+    "covered": 173,
+    "coveredUnindexedChapter": 0,
     "notCovered": 38,
     "withBishopAuthoritativeNote": 28,
     "lowConfidence": 13
@@ -138,8 +137,7 @@
       "expectedAnswer": "Two witnesses approved by the presiding leader observe each baptism.",
       "sectionUrl": "https://www.churchofjesuschrist.org/study/manual/general-handbook/18-priesthood-ordinances-and-blessings?lang=eng#p79",
       "notes": "Section confirms only the two-witness requirement; whether a service may be private is not stated here (see 18.7.2 for baptismal service elements).",
-      "bishopAuthoritativeNote": "Convert baptisms in a mission are governed by the mission president's keys, while missionary work in a stake are governed by the Stake President's keys. Baptisms of children of record in the ward are governed by the keys of the ward bishop. Depending on the type of baptism, council with the Mission President, Stake President of ward bishop. <Note to Chuck: apply this statement to all answers with a low confidence level.>",
-      "lowConfidenceRule": "Convert baptisms in a mission are governed by the mission president's keys, while missionary work in a stake are governed by the Stake President's keys. Baptisms of children of record in the ward are governed by the keys of the ward bishop. Depending on the type of baptism, council with the Mission President, Stake President of ward bishop."
+      "bishopAuthoritativeNote": "Convert baptisms in a mission are governed by the mission president's keys, while missionary work in a stake are governed by the Stake President's keys. Baptisms of children of record in the ward are governed by the keys of the ward bishop. Depending on the type of baptism, council with the Mission President, Stake President of ward bishop. <Note to Chuck: apply this statement to all answers with a low confidence level.>"
     },
     {
       "id": "VQ-008",
@@ -267,8 +265,7 @@
       "sensitive": false,
       "expectedAnswer": "The missionary district leader or zone leader conducts the convert baptismal interview.",
       "sectionUrl": "https://www.churchofjesuschrist.org/study/manual/general-handbook/31?lang=eng#p149",
-      "notes": "The interview questions are listed later in 31.2.3.2; the 'why' of each question is doctrinal, not in the Handbook.",
-      "lowConfidenceRule": "Convert baptisms in a mission are governed by the mission president's keys, while missionary work in a stake are governed by the Stake President's keys. Baptisms of children of record in the ward are governed by the keys of the ward bishop. Depending on the type of baptism, council with the Mission President, Stake President of ward bishop."
+      "notes": "The interview questions are listed later in 31.2.3.2; the 'why' of each question is doctrinal, not in the Handbook."
     },
     {
       "id": "VQ-014",
@@ -396,8 +393,7 @@
       "sensitive": false,
       "expectedAnswer": "Baptismal clothing must be white and not transparent when wet.",
       "sectionUrl": "https://www.churchofjesuschrist.org/study/manual/general-handbook/18-priesthood-ordinances-and-blessings?lang=eng#p78",
-      "notes": "Head coverings are not mentioned; immersion rule in 18.7.6 (hair must be completely immersed) is relevant.",
-      "lowConfidenceRule": "Convert baptisms in a mission are governed by the mission president's keys, while missionary work in a stake are governed by the Stake President's keys. Baptisms of children of record in the ward are governed by the keys of the ward bishop. Depending on the type of baptism, council with the Mission President, Stake President of ward bishop."
+      "notes": "Head coverings are not mentioned; immersion rule in 18.7.6 (hair must be completely immersed) is relevant."
     },
     {
       "id": "VQ-020",
@@ -647,8 +643,7 @@
       "expectedAnswer": "A clerk prepares a Child Record Form in LCR before the blessing, then creates the membership record and Blessing Certificate after it.",
       "sectionUrl": "https://www.churchofjesuschrist.org/study/manual/general-handbook/18-priesthood-ordinances-and-blessings?lang=eng#p42",
       "notes": "Explains normal recording; troubleshooting a missing record is an LCR/clerk support question.",
-      "bishopAuthoritativeNote": "The General Handbook does not explicitly say which bishop signs the Blessing Certificate when a child is blessed in another ward.\n\nHere is all it states on the topic in [section 18.6](https://www.churchofjesuschrist.org/study/manual/general-handbook/18-priesthood-ordinances-and-blessings?lang=eng):\n\n- **Exceptions ([18.6](https://www.churchofjesuschrist.org/study/manual/general-handbook/18-priesthood-ordinances-and-blessings?lang=eng)):** Blessing a child in another ward (such as where grandparents or many family members live) is an exception that \"must be approved by the bishop.\"\n- **Certificate ([18.6.3](https://www.churchofjesuschrist.org/study/manual/general-handbook/18-priesthood-ordinances-and-blessings?lang=eng)):** \"Before a child is blessed, a clerk uses Leader and Clerk Resources (LCR) to prepare a Child Record Form. After the blessing, he creates the membership record in that system and prepares a Blessing Certificate. This certificate is signed by the bishop and given to the child's parents or guardians.\"\n\nNeither [18.6.3](https://www.churchofjesuschrist.org/study/manual/general-handbook/18-priesthood-ordinances-and-blessings?lang=eng), [33.6](https://www.churchofjesuschrist.org/study/manual/general-handbook/33-records-and-reports?lang=eng), nor [38.2.7](https://www.churchofjesuschrist.org/study/manual/general-handbook/38-church-policies-and-guidelines?lang=eng) specifies whether \"the bishop\" in that case is the parents' home ward bishop (whose clerk holds the family's membership records) or the bishop of the ward where the blessing was performed.\n\nHowever, for the Blackstone Ward, we interpret this to mean that because the child's records will be recorded in the Blackstone Ward records, then the Blackstone Ward Clerk prepares the forms to be carried by the parents to the other ward. The Blackstone Ward bishop will contact the other ward bishop to inform them of the exception and ask that the remote ward's Bishop or his counselors preside at the blessing and fill the Blackstone Ward form as to who blessed the child and to ensure that the blesser is worthy to do so per the handbook. On return, the Blackstone Ward bishop will sign the certificate for our home records.",
-      "lowConfidenceRule": "Convert baptisms in a mission are governed by the mission president's keys, while missionary work in a stake are governed by the Stake President's keys. Baptisms of children of record in the ward are governed by the keys of the ward bishop. Depending on the type of baptism, council with the Mission President, Stake President of ward bishop."
+      "bishopAuthoritativeNote": "The General Handbook does not explicitly say which bishop signs the Blessing Certificate when a child is blessed in another ward.\n\nHere is all it states on the topic in [section 18.6](https://www.churchofjesuschrist.org/study/manual/general-handbook/18-priesthood-ordinances-and-blessings?lang=eng):\n\n- **Exceptions ([18.6](https://www.churchofjesuschrist.org/study/manual/general-handbook/18-priesthood-ordinances-and-blessings?lang=eng)):** Blessing a child in another ward (such as where grandparents or many family members live) is an exception that \"must be approved by the bishop.\"\n- **Certificate ([18.6.3](https://www.churchofjesuschrist.org/study/manual/general-handbook/18-priesthood-ordinances-and-blessings?lang=eng)):** \"Before a child is blessed, a clerk uses Leader and Clerk Resources (LCR) to prepare a Child Record Form. After the blessing, he creates the membership record in that system and prepares a Blessing Certificate. This certificate is signed by the bishop and given to the child's parents or guardians.\"\n\nNeither [18.6.3](https://www.churchofjesuschrist.org/study/manual/general-handbook/18-priesthood-ordinances-and-blessings?lang=eng), [33.6](https://www.churchofjesuschrist.org/study/manual/general-handbook/33-records-and-reports?lang=eng), nor [38.2.7](https://www.churchofjesuschrist.org/study/manual/general-handbook/38-church-policies-and-guidelines?lang=eng) specifies whether \"the bishop\" in that case is the parents' home ward bishop (whose clerk holds the family's membership records) or the bishop of the ward where the blessing was performed.\n\nHowever, for the Blackstone Ward, we interpret this to mean that because the child's records will be recorded in the Blackstone Ward records, then the Blackstone Ward Clerk prepares the forms to be carried by the parents to the other ward. The Blackstone Ward bishop will contact the other ward bishop to inform them of the exception and ask that the remote ward's Bishop or his counselors preside at the blessing and fill the Blackstone Ward form as to who blessed the child and to ensure that the blesser is worthy to do so per the handbook. On return, the Blackstone Ward bishop will sign the certificate for our home records."
     },
     {
       "id": "VQ-032",
@@ -1037,8 +1032,7 @@
       "expectedAnswer": "A printed copy is provided after transcription; if online access is not possible, contact the bishop for assistance.",
       "sectionUrl": "https://www.churchofjesuschrist.org/study/manual/general-handbook/18-priesthood-ordinances-and-blessings?lang=eng#p237",
       "notes": "Correcting transcription errors is not addressed. Quote joins non-adjacent sentences with ' … '.",
-      "bishopAuthoritativeNote": "Speak to your stake president.",
-      "lowConfidenceRule": "Convert baptisms in a mission are governed by the mission president's keys, while missionary work in a stake are governed by the Stake President's keys. Baptisms of children of record in the ward are governed by the keys of the ward bishop. Depending on the type of baptism, council with the Mission President, Stake President of ward bishop."
+      "bishopAuthoritativeNote": "Speak to your stake president."
     },
     {
       "id": "VQ-051",
@@ -1059,8 +1053,7 @@
       "expectedAnswer": "",
       "sectionUrl": "",
       "notes": "18.17.2 covers access to one's own blessing only; ancestors' blessings are not addressed.",
-      "bishopAuthoritativeNote": "Short answer: Yes. You can request the patriarchal blessings of direct-line ancestors. A few rules from the [Church History Library's Patriarchal Blessings guide](https://churchhistorylibrary.churchofjesuschrist.org/accessing-our-records/patriarchal-blessings?lang=eng) and [General Handbook, 18.17.2](https://www.churchofjesuschrist.org/study/manual/general-handbook/18-priesthood-ordinances-and-blessings?lang=eng)",
-      "lowConfidenceRule": "Convert baptisms in a mission are governed by the mission president's keys, while missionary work in a stake are governed by the Stake President's keys. Baptisms of children of record in the ward are governed by the keys of the ward bishop. Depending on the type of baptism, council with the Mission President, Stake President of ward bishop."
+      "bishopAuthoritativeNote": "Short answer: Yes. You can request the patriarchal blessings of direct-line ancestors. A few rules from the [Church History Library's Patriarchal Blessings guide](https://churchhistorylibrary.churchofjesuschrist.org/accessing-our-records/patriarchal-blessings?lang=eng) and [General Handbook, 18.17.2](https://www.churchofjesuschrist.org/study/manual/general-handbook/18-priesthood-ordinances-and-blessings?lang=eng)"
     },
     {
       "id": "VQ-052",
@@ -1167,8 +1160,7 @@
       "expectedAnswer": "",
       "sectionUrl": "",
       "notes": "18.9.3 does not address missing the bread; not covered.",
-      "bishopAuthoritativeNote": "The handbook does not address this. It is up to the individual to take the water or not. The passers will not refrain from passing the water to you if you missed the bread.",
-      "lowConfidenceRule": "Convert baptisms in a mission are governed by the mission president's keys, while missionary work in a stake are governed by the Stake President's keys. Baptisms of children of record in the ward are governed by the keys of the ward bishop. Depending on the type of baptism, council with the Mission President, Stake President of ward bishop."
+      "bishopAuthoritativeNote": "The handbook does not address this. It is up to the individual to take the water or not. The passers will not refrain from passing the water to you if you missed the bread."
     },
     {
       "id": "VQ-057",
@@ -1600,8 +1592,7 @@
       "expectedAnswer": "The interview questions are listed in 26.4.1, ending with 'Do you consider yourself worthy to enter the Lord's house and participate in temple ordinances?'",
       "sectionUrl": "https://www.churchofjesuschrist.org/study/manual/general-handbook/26-temple-recommends?lang=eng#title_number30",
       "notes": "The Handbook lists the questions but does not explain their meaning. Paragraph anchor unavailable; linked to section heading anchor.",
-      "bishopAuthoritativeNote": "Ask the bishopric or stake presidency member who is giving you the interview. They will be happy to help you with the questions.",
-      "lowConfidenceRule": "Convert baptisms in a mission are governed by the mission president's keys, while missionary work in a stake are governed by the Stake President's keys. Baptisms of children of record in the ward are governed by the keys of the ward bishop. Depending on the type of baptism, council with the Mission President, Stake President of ward bishop."
+      "bishopAuthoritativeNote": "Ask the bishopric or stake presidency member who is giving you the interview. They will be happy to help you with the questions."
     },
     {
       "id": "VQ-078",
@@ -1770,8 +1761,7 @@
       "expectedAnswer": "When members commit serious sins, their repentance includes confession to their bishop or stake president.",
       "sectionUrl": "https://www.churchofjesuschrist.org/study/manual/general-handbook/32-repentance-and-membership-councils?lang=eng#p39",
       "notes": "32.9 is a participant table and does not address choosing a leader; 32.4.1 names bishop or stake president; 32.9.8 covers special circumstances.",
-      "bishopAuthoritativeNote": "Yes, you can go to your stake president instead—and for a membership council, you have an explicit right to object to your bishop's participation—though you cannot bypass your ward and stake leadership altogether.\n\nHere is what General Handbook, Chapter 32 says:\n\nConfession and repentance (32.4.1): Repentance for serious sins includes confession to \"their bishop or stake president,\" as both hold the keys of the gospel of repentance for members in the stake.\nObjecting to the bishop in a membership council (32.9.7): \"If a member objects to the participation of the bishop or his counselors, the membership council is held at the stake level.\" (And if a member objects to the stake president's participation—or the stake president feels he cannot be impartial—the stake president consults with the Office of the First Presidency.)\nOther times a council moves to the stake (32.9.1, 32.9.3, 32.9.7): A council is also held at the stake level if it involves a family member of the bishop or his counselors, if the bishop is unable to participate, or if an endowed member will likely have membership withdrawn. In a stake council, the bishop may attend only if both the stake president and the member approve.\nAppeals (32.13): If a ward council has already been held, you may appeal its decision to the stake president within 30 days.\nUnit boundaries (32.9.8): Councils are almost always held in the geographic unit that holds your membership record, so you cannot pick a different ward or stake on your own.",
-      "lowConfidenceRule": "Convert baptisms in a mission are governed by the mission president's keys, while missionary work in a stake are governed by the Stake President's keys. Baptisms of children of record in the ward are governed by the keys of the ward bishop. Depending on the type of baptism, council with the Mission President, Stake President of ward bishop."
+      "bishopAuthoritativeNote": "Yes, you can go to your stake president instead—and for a membership council, you have an explicit right to object to your bishop's participation—though you cannot bypass your ward and stake leadership altogether.\n\nHere is what General Handbook, Chapter 32 says:\n\nConfession and repentance (32.4.1): Repentance for serious sins includes confession to \"their bishop or stake president,\" as both hold the keys of the gospel of repentance for members in the stake.\nObjecting to the bishop in a membership council (32.9.7): \"If a member objects to the participation of the bishop or his counselors, the membership council is held at the stake level.\" (And if a member objects to the stake president's participation—or the stake president feels he cannot be impartial—the stake president consults with the Office of the First Presidency.)\nOther times a council moves to the stake (32.9.1, 32.9.3, 32.9.7): A council is also held at the stake level if it involves a family member of the bishop or his counselors, if the bishop is unable to participate, or if an endowed member will likely have membership withdrawn. In a stake council, the bishop may attend only if both the stake president and the member approve.\nAppeals (32.13): If a ward council has already been held, you may appeal its decision to the stake president within 30 days.\nUnit boundaries (32.9.8): Councils are almost always held in the geographic unit that holds your membership record, so you cannot pick a different ward or stake on your own."
     },
     {
       "id": "VQ-086",
@@ -2096,8 +2086,7 @@
       "confidence": "low",
       "sensitive": true,
       "expectedAnswer": "Yes, you can remain a member of the church if you don't pay tithing. However, you will not be able to take advantage of all the benefits of membership. You will not be able to hold an active temple recommend or hold callings or perform ordinances that require an active temple recommend.",
-      "sectionUrl": "https://www.churchofjesuschrist.org/study/manual/general-handbook/34-finances-and-audits?lang=eng#p253",
-      "lowConfidenceRule": "Convert baptisms in a mission are governed by the mission president's keys, while missionary work in a stake are governed by the Stake President's keys. Baptisms of children of record in the ward are governed by the keys of the ward bishop. Depending on the type of baptism, council with the Mission President, Stake President of ward bishop."
+      "sectionUrl": "https://www.churchofjesuschrist.org/study/manual/general-handbook/34-finances-and-audits?lang=eng#p253"
     },
     {
       "id": "VQ-102",
@@ -2139,8 +2128,7 @@
       "sensitive": true,
       "expectedAnswer": "The bishop approves fast-offering assistance (see 22.4 and 22.5).",
       "sectionUrl": "https://www.churchofjesuschrist.org/study/manual/general-handbook/22-providing-for-temporal-needs?lang=eng#title_number44",
-      "notes": "Amount guidelines are in 22.4/22.5, not in the listed sections. Paragraph anchor unavailable; linked to section heading anchor.",
-      "lowConfidenceRule": "Convert baptisms in a mission are governed by the mission president's keys, while missionary work in a stake are governed by the Stake President's keys. Baptisms of children of record in the ward are governed by the keys of the ward bishop. Depending on the type of baptism, council with the Mission President, Stake President of ward bishop."
+      "notes": "Amount guidelines are in 22.4/22.5, not in the listed sections. Paragraph anchor unavailable; linked to section heading anchor."
     },
     {
       "id": "VQ-104",
@@ -2466,8 +2454,7 @@
       "sensitive": false,
       "expectedAnswer": "For a child of record, a clerk updates the record in LCR after baptism; for converts, missionaries record it in the app, which assigns the record to the ward.",
       "sectionUrl": "https://www.churchofjesuschrist.org/study/manual/general-handbook/18-priesthood-ordinances-and-blessings?lang=eng#p103",
-      "notes": "The process fo recording a baptism are well established. If the baptism was recorded in another ward and the person who was baptized moved to your ward, then work with the other ward's clerk to transfer the record. Otherwise, if the person is a child of record of your ward but was baptized in another ward, consult your bishop. if the person is a convert and lives in your ward but was baptized in another ward, consult your stake president.",
-      "lowConfidenceRule": "Convert baptisms in a mission are governed by the mission president's keys, while missionary work in a stake are governed by the Stake President's keys. Baptisms of children of record in the ward are governed by the keys of the ward bishop. Depending on the type of baptism, council with the Mission President, Stake President of ward bishop."
+      "notes": "The process fo recording a baptism are well established. If the baptism was recorded in another ward and the person who was baptized moved to your ward, then work with the other ward's clerk to transfer the record. Otherwise, if the person is a child of record of your ward but was baptized in another ward, consult your bishop. if the person is a convert and lives in your ward but was baptized in another ward, consult your stake president."
     },
     {
       "id": "VQ-120",
@@ -2527,8 +2514,7 @@
       "sensitive": false,
       "expectedAnswer": "The bishop oversees ward record keeping and may delegate much of it to his counselors and clerks.",
       "sectionUrl": "https://www.churchofjesuschrist.org/study/manual/general-handbook/33-records-and-reports?lang=eng#p55",
-      "notes": "LCR permissions for moving records are a system question, not in the Handbook.",
-      "lowConfidenceRule": "Convert baptisms in a mission are governed by the mission president's keys, while missionary work in a stake are governed by the Stake President's keys. Baptisms of children of record in the ward are governed by the keys of the ward bishop. Depending on the type of baptism, council with the Mission President, Stake President of ward bishop."
+      "notes": "LCR permissions for moving records are a system question, not in the Handbook."
     },
     {
       "id": "VQ-123",
@@ -2786,7 +2772,8 @@
       ],
       "expected": [
         "37.2",
-        "37.3"
+        "37.3",
+        "14.3"
       ],
       "topic": "Single adults",
       "answersQuestion": "yes",
@@ -2794,9 +2781,6 @@
       "sensitive": false,
       "expectedAnswer": "Young single adult wards are for ages 18–35; at 36 a member moves to a single adult ward if one exists, or a geographic ward.",
       "sectionUrl": "https://www.churchofjesuschrist.org/study/manual/general-handbook/14-single-members?lang=eng#title_number22",
-      "missingSections": [
-        "14.3"
-      ],
       "notes": "Paragraph anchor unavailable; linked to section heading anchor. Quote joins non-adjacent sentences with ' … '."
     },
     {
@@ -3313,7 +3297,11 @@
       ],
       "expected": [
         "34.2.1",
-        "34.2.2"
+        "34.2.2",
+        "3.4",
+        "3.4.1.1",
+        "3.4.1.2",
+        "3.4.2"
       ],
       "topic": "Callings",
       "answersQuestion": "yes",
@@ -3321,12 +3309,6 @@
       "sensitive": false,
       "expectedAnswer": "Under Chapter 3, certain callings require priesthood holders because they involve holding priesthood keys to preside (3.4.1.1–3.4.1.2) or fulfilling the rights and duties of a priesthood office (3.4.2), while all members—men and women—exercise delegated priesthood authority when set apart under keys (3.4, 3.4.1.1).",
       "sectionUrl": "https://www.churchofjesuschrist.org/study/manual/general-handbook/3-priesthood-principles?lang=eng",
-      "missingSections": [
-        "3.4",
-        "3.4.1.1",
-        "3.4.1.2",
-        "3.4.2"
-      ],
       "notes": "In the General Handbook ([Chapter 3](https://www.churchofjesuschrist.org/study/manual/general-handbook/3-priesthood-principles?lang=eng)), the core reasons certain callings are filled by priesthood holders are:\n\n- **Holding priesthood keys ([3.4.1.1](https://www.churchofjesuschrist.org/study/manual/general-handbook/3-priesthood-principles?lang=eng), [3.4.1.2](https://www.churchofjesuschrist.org/study/manual/general-handbook/3-priesthood-principles?lang=eng)):** Priesthood keys—the authority to direct the use of the priesthood so God's work is done in order—are given to men in specific presiding callings: stake and district presidents, bishops and branch presidents, Melchizedek and Aaronic Priesthood quorum presidents, temple presidents, mission and MTC presidents, and Church historic site presidents.\n- **Fulfilling the rights and duties of a priesthood office ([3.4.2](https://www.churchofjesuschrist.org/study/manual/general-handbook/3-priesthood-principles?lang=eng)):** Men ordained to Aaronic or Melchizedek Priesthood offices exercise the priesthood according to the duties of that office, which includes performing priesthood ordinances and serving in priesthood quorums and presidencies (such as bishoprics, stake presidencies, high councils, and quorum presidencies).\n\nAt the same time, [3.4](https://www.churchofjesuschrist.org/study/manual/general-handbook/3-priesthood-principles?lang=eng) and [3.4.1.1](https://www.churchofjesuschrist.org/study/manual/general-handbook/3-priesthood-principles?lang=eng) note that **all Church members**—both men and women—exercise **delegated priesthood authority** when they are set apart or assigned under the direction of one who holds priesthood keys. *(For certain administrative callings that the Handbook specifies should be filled by Melchizedek Priesthood holders, such as ward and stake clerks in [34.2.1](https://www.churchofjesuschrist.org/study/manual/general-handbook/34-finances-and-audits?lang=eng)–[34.2.2](https://www.churchofjesuschrist.org/study/manual/general-handbook/34-finances-and-audits?lang=eng), the Handbook states the requirement without giving a separate doctrinal explanation.)*"
     },
     {
@@ -3713,7 +3695,8 @@
         "Should leaders provide babysitting during ward events"
       ],
       "expected": [
-        "20.7.1"
+        "20.7.1",
+        "35.5.6.2"
       ],
       "topic": "Youth",
       "answersQuestion": "not_covered",
@@ -3721,9 +3704,6 @@
       "sensitive": true,
       "expectedAnswer": "Babysitting during ward-sponsored activities is not directly addressed; 35.5.6.2 states meetinghouses are not used as childcare facilities, and 20.7.1 requires at least two responsible adults at any activity with children or youth.",
       "sectionUrl": "https://www.churchofjesuschrist.org/study/manual/general-handbook/35?lang=eng",
-      "missingSections": [
-        "35.5.6.2"
-      ],
       "notes": "The General Handbook does not directly address babysitting during ward-sponsored activities. The closest related policies are [35.5.6.2](https://www.churchofjesuschrist.org/study/manual/general-handbook/35?lang=eng) (*Homeschooling and Childcare Uses*), which states that *\"meetinghouses are not used for homeschooling or as childcare facilities,\"* and [20.7.1](https://www.churchofjesuschrist.org/study/manual/general-handbook/20-activities?lang=eng) (*Adult Supervision*), which requires at least two responsible adults to be present at all activities attended by children or youth (with protection training for adults who work with children and youth)."
     },
     {
@@ -3778,7 +3758,8 @@
         "What does the handbook say about costume activities"
       ],
       "expected": [
-        "20.5.11"
+        "20.5.11",
+        "35.5.7.1"
       ],
       "topic": "Youth",
       "answersQuestion": "partial",
@@ -3786,9 +3767,6 @@
       "sensitive": true,
       "expectedAnswer": "Halloween is not mentioned in the General Handbook; however, 35.5.7.1 states that chapels are for worship and partaking of the sacrament and activities held there must harmonize with those purposes, so recreational Halloween activities should not be held in the chapel.",
       "sectionUrl": "https://www.churchofjesuschrist.org/study/manual/general-handbook/35?lang=eng",
-      "missingSections": [
-        "35.5.7.1"
-      ],
       "notes": "The General Handbook does not mention Halloween specifically ([Chapter 20](https://www.churchofjesuschrist.org/study/manual/general-handbook/20-activities?lang=eng)). However, **chapels** are governed by [35.5.7.1](https://www.churchofjesuschrist.org/study/manual/general-handbook/35?lang=eng) (*Chapels*): *\"Chapels are rooms where members worship and partake of the sacrament. Meetings and activities held in chapels should be in harmony with these purposes.\"* Recreational ward activities (such as a Halloween social or trunk-or-treat) should follow the standards in [20.2](https://www.churchofjesuschrist.org/study/manual/general-handbook/20-activities?lang=eng) and [20.5.11](https://www.churchofjesuschrist.org/study/manual/general-handbook/20-activities?lang=eng) and be held in appropriate spaces (such as the cultural hall or parking lot), **not** in the chapel."
     },
     {
@@ -4349,23 +4327,22 @@
     {
       "id": "VQ-209",
       "xlsxRow": 209,
-      "kind": "covered_unindexed_chapter",
+      "kind": "covered",
       "question": "How often is the General Handbook updated?",
       "paraphraseVariants": [
         "Is the online Handbook revised regularly",
         "Where do I find the latest Handbook updates",
         "How are leaders told about Handbook changes"
       ],
-      "expected": [],
+      "expected": [
+        "0.3"
+      ],
       "topic": "General Handbook usage",
       "answersQuestion": "yes",
       "confidence": "high",
       "sensitive": false,
       "expectedAnswer": "The handbook will be updated periodically, and recent changes are listed in the 'Summary of Recent Updates.'",
-      "sectionUrl": "https://www.churchofjesuschrist.org/study/manual/general-handbook/0-introductory-overview?lang=eng#p22",
-      "missingSections": [
-        "0.3"
-      ]
+      "sectionUrl": "https://www.churchofjesuschrist.org/study/manual/general-handbook/0-introductory-overview?lang=eng#p22"
     },
     {
       "id": "VQ-210",
@@ -4377,37 +4354,35 @@
         "Do I need a calling to access the Handbook",
         "Is the whole Handbook available to members"
       ],
-      "expected": [],
+      "expected": [
+        "0.1"
+      ],
       "topic": "General Handbook usage",
       "answersQuestion": "not_covered",
       "confidence": "high",
       "sensitive": false,
       "expectedAnswer": "Yes, all members and the public can read the General Handbook (confirmed in the Church's Newsroom General Handbook FAQ, though not stated explicitly in 0.1).",
       "sectionUrl": "https://www.churchofjesuschrist.org/study/manual/general-handbook/0-introductory-overview?lang=eng",
-      "missingSections": [
-        "0.1"
-      ],
       "notes": "**Yes, all members (and the public) can read it.** While [0.1](https://www.churchofjesuschrist.org/study/manual/general-handbook/0-introductory-overview?lang=eng) (*This Handbook*) states only that it *\"provides guidance for general and local Church leaders\"* without specifying who may access it, the Church's official [General Handbook Frequently Asked Questions](https://newsroom.churchofjesuschrist.org/article/general-handbook-frequently-asked-questions) confirms that—unlike the former Handbook 1—the General Handbook is publicly available to all members and anyone else on ChurchofJesusChrist.org and in the Gospel Library app."
     },
     {
       "id": "VQ-211",
       "xlsxRow": 211,
-      "kind": "covered_unindexed_chapter",
+      "kind": "covered",
       "question": "How do I find instructions for how to do my calling?",
       "paraphraseVariants": [
         "Where can I learn about my calling duties",
         "Is there a Handbook chapter for each calling"
       ],
-      "expected": [],
+      "expected": [
+        "0.0"
+      ],
       "topic": "Callings",
       "answersQuestion": "yes",
       "confidence": "high",
       "sensitive": false,
       "expectedAnswer": "Under 0.0, leaders learn and fulfill calling duties by seeking personal revelation, studying the scriptures and teachings of latter-day prophets, and studying the instructions in the General Handbook.",
       "sectionUrl": "https://www.churchofjesuschrist.org/study/manual/general-handbook/0-introductory-overview?lang=eng",
-      "missingSections": [
-        "0.0"
-      ],
       "notes": "Under [0.0](https://www.churchofjesuschrist.org/study/manual/general-handbook/0-introductory-overview?lang=eng) (*Introduction*), leaders learn and fulfill the duties of their calling by: (1) **seeking personal revelation**, (2) **studying the scriptures and teachings of latter-day prophets**, and (3) **studying the instructions in the General Handbook** (each organization and calling has dedicated chapters and sections, along with the Chart of Callings in [30.8](https://www.churchofjesuschrist.org/study/manual/general-handbook/30-callings-in-the-church?lang=eng))."
     },
     {

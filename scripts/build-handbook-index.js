@@ -31,6 +31,8 @@ const BASE = 'https://www.churchofjesuschrist.org/study/manual/general-handbook'
 // First set (Duane Q2): bishopric, youth, callings, interviews, meetings, records, finances, policies.
 // 1.4.6 adds the October 2026 update chapters that were left out of that first set.
 const DEFAULT_CHAPTERS = [
+  '0-introductory-overview',
+  '3-priesthood-principles',
   '4-leadership-in-the-church-of-jesus-christ',
   '5-general-and-area-leadership',
   '6-stake-leadership',
@@ -41,6 +43,7 @@ const DEFAULT_CHAPTERS = [
   '11-young-women',
   '12-primary',
   '13-sunday-school',
+  '14-single-members',
   '17-teaching-the-gospel',
   '18-priesthood-ordinances-and-blessings',
   '19-music',
@@ -58,6 +61,7 @@ const DEFAULT_CHAPTERS = [
   '32-repentance-and-membership-councils',
   '33-records-and-reports',
   '34-finances-and-audits',
+  '35',                                  // Care and Use of Meetinghouses
   '36-creating-changing-and-naming-new-units',
   '37-specialized-stakes-wards-and-branches',
   '38-church-policies-and-guidelines'

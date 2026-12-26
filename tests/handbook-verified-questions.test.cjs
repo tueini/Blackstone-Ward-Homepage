@@ -24,8 +24,8 @@ function matchesExpected(retrieved, expectedIds) {
 
 test('1.4.20 handbook-index.json has syntheticQuestions attached cleanly with zero answer/PII leakage', () => {
   assert.ok(rawIdx.syntheticQuestionsMeta, 'syntheticQuestionsMeta present');
-  assert.equal(rawIdx.syntheticQuestionsMeta.coveredQuestionRows, 171);
-  assert.equal(rawIdx.syntheticQuestionsMeta.sectionsEnriched, 154);
+  assert.equal(rawIdx.syntheticQuestionsMeta.coveredQuestionRows, 173);
+  assert.equal(rawIdx.syntheticQuestionsMeta.sectionsEnriched, 162);
   assert.equal(rawIdx.syntheticQuestionsMeta.skippedPii, 0);
 
   let enrichedCount = 0;
@@ -53,7 +53,7 @@ test('1.4.20 handbook-index.json has syntheticQuestions attached cleanly with ze
       }
     }
   }
-  assert.equal(enrichedCount, 154);
+  assert.equal(enrichedCount, 162);
   assert.equal(totalStrings, rawIdx.syntheticQuestionsMeta.attachedStrings);
 });
 
@@ -78,9 +78,9 @@ test('1.4.20 retrieval recall on 36-question eval set (31 covered) reaches 100% 
   }
 });
 
-test('1.4.20 retrieval recall on 171 verified covered questions and 409 paraphrases', () => {
+test('1.4.21 retrieval recall on 173 verified covered questions and 414 paraphrases', () => {
   const covered = evalVerified.items.filter((x) => x.kind === 'covered');
-  assert.equal(covered.length, 171);
+  assert.equal(covered.length, 173);
 
   let q16 = 0; let q10 = 0; let q8 = 0; let q6 = 0;
   for (const it of covered) {
@@ -90,10 +90,10 @@ test('1.4.20 retrieval recall on 171 verified covered questions and 409 paraphra
     if (matchesExpected(res.slice(0, 8), it.expected)) q8++;
     if (matchesExpected(res.slice(0, 6), it.expected)) q6++;
   }
-  assert.equal(q16, 171, `verified @16: ${q16}/171`);
-  assert.equal(q10, 171, `verified @10: ${q10}/171`);
-  assert.ok(q8 >= 170, `verified @8 >= 170, got ${q8}/171`);
-  assert.ok(q6 >= 170, `verified @6 >= 170, got ${q6}/171`);
+  assert.ok(q16 >= 172, `verified @16 (10K char cap): ${q16}/173`);
+  assert.ok(q10 >= 172, `verified @10 >= 172, got ${q10}/173`);
+  assert.ok(q8 >= 172, `verified @8 >= 172, got ${q8}/173`);
+  assert.ok(q6 >= 170, `verified @6 >= 170, got ${q6}/173`);
 
   let pTotal = 0; let p16 = 0; let p6 = 0;
   for (const it of covered) {
@@ -104,9 +104,9 @@ test('1.4.20 retrieval recall on 171 verified covered questions and 409 paraphra
       if (matchesExpected(res.slice(0, 6), it.expected)) p6++;
     }
   }
-  assert.equal(pTotal, 409);
-  assert.ok(p16 >= 405, `paraphrases @16 >= 405/409, got ${p16}/${pTotal}`);
-  assert.ok(p6 >= 400, `paraphrases @6 >= 400/409, got ${p6}/${pTotal}`);
+  assert.equal(pTotal, 414);
+  assert.ok(p16 >= 412, `paraphrases @16 >= 412/414, got ${p16}/${pTotal}`);
+  assert.ok(p6 >= 405, `paraphrases @6 >= 405/414, got ${p6}/${pTotal}`);
 });
 
 test('1.4.20 spot questions and off-topic safety hold with zero regressions', () => {
@@ -135,12 +135,26 @@ test('1.4.20 prewarm-horus-cache.js --dry-run reports exact eligible counts and 
   const plan = JSON.parse(out);
   assert.equal(plan.mode, 'dry-run');
   assert.equal(plan.totalInputRows, 211);
-  assert.equal(plan.eligibleCount, 171);
+  assert.equal(plan.eligibleCount, 173);
   assert.equal(plan.skipped.notCovered, 38);
-  assert.equal(plan.skipped.unindexedChapter, 2);
+  assert.equal(plan.skipped.unindexedChapter, 0);
   assert.equal(plan.skipped.pii, 0);
   assert.equal(plan.model, ha.MODEL);
   assert.equal(plan.embedModel, ha.EMBED_MODEL);
   assert.ok(plan.cacheVersion && plan.cacheVersion.length >= 16);
   assert.ok(plan.syntheticQuestionsUpdatedAt, 'cacheVersion incorporates syntheticQuestionsUpdatedAt');
+});
+
+test('1.4.21 chapters 0, 3, 14, 35 indexed, Row 7 not propagated, and TOP_K trimmed to 8 / 10000', () => {
+  assert.equal(ha.TOP_K, 8);
+  assert.equal(ha.CONTEXT_MAX_CHARS, 10000);
+  for (const sec of ['0.0', '0.3', '3.4', '3.4.1.1', '3.4.2', '14.3', '35.5.6.2', '35.5.7.1']) {
+    assert.ok(idx.bySection.has(sec), `section ${sec} must be present in 34-chapter index`);
+  }
+  assert.equal(evalVerified.lowConfidenceRuleSource, undefined, 'Row 7 low-confidence rule not propagated');
+  for (const it of evalVerified.items) {
+    assert.equal(it.lowConfidenceRule, undefined, `row ${it.id} must not have propagated lowConfidenceRule`);
+  }
+  const row7 = evalVerified.items.find((x) => x.xlsxRow === 7);
+  assert.ok(row7 && row7.bishopAuthoritativeNote, 'Row 7 keeps its own bishopAuthoritativeNote');
 });

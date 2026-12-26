@@ -73,8 +73,8 @@ const Q_MAX = 1200; // was 600 in 1.4.0
 const HIST_MAX_ITEMS = 6;
 const HIST_ITEM_MAX = 3000; // was 1500 in 1.4.0
 const HIST_TOTAL_MAX = 6000; // was 3500 in 1.4.0
-const TOP_K = 16; // was 4 in 1.4.2, 8 in 1.4.3-1.4.12
-const CONTEXT_MAX_CHARS = 16000; // was 4200 in 1.4.2, 8000 in 1.4.3-1.4.12 (excerpts remain up to ~2200 chars)
+const TOP_K = 8; // 1.4.21: trimmed from 16 after verified syntheticQuestions boosted top-8 recall to 100% (Eval36) / 99.4% (Verified 173)
+const CONTEXT_MAX_CHARS = 10000; // 1.4.21: proportional trim from 16000 alongside TOP_K = 8
 // 1.4.4: hybrid retrieval (lexical + embeddings).
 const EMBED_MODEL = 'embeddinggemma';
 const EMBED_QUERY_PREFIX = 'task: question answering | query: ';
@@ -440,7 +440,7 @@ function isFollowUp(question, prevQuestion) {
   const overlap = q.filter((g) => g.some((t) => altTokens(t).every((w) => p.has(w)))).length;
   return overlap > 0 || DEPENDENT_RE.test(question);
 }
-const FOLLOWUP_MAX_ENTRIES = 16; // was 6 in 1.4.2, 8 in 1.4.3-1.4.12 (kept equal to TOP_K)
+const FOLLOWUP_MAX_ENTRIES = 8; // 1.4.21: kept equal to TOP_K (8)
 function followUpSections(idx, question, prevQuestion, prevAnswer, base) {
   const have = new Set(base.map((e) => e.section));
   const out = [];
