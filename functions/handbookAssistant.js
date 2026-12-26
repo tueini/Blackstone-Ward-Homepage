@@ -54,6 +54,7 @@ const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 const { screenQuestion, hasDomainTerm, courtesyReply } = require('./handbookGuard');
+const { CACHE_COLLECTION, SEMANTIC_CACHE_THRESHOLD, containsPiiOrPersonName, hasPiiOrPersonName, normalizeCacheKey, computeCacheVersion, createQaCache } = require('./handbookCache');
 
 const MODEL = 'gemma4:31b-mlx'; // was gemma4:12b-mlx through 1.4.12
 const UPSTREAM_BASE = 'https://ai.blackstoneward.org';
@@ -72,8 +73,8 @@ const Q_MAX = 1200; // was 600 in 1.4.0
 const HIST_MAX_ITEMS = 6;
 const HIST_ITEM_MAX = 3000; // was 1500 in 1.4.0
 const HIST_TOTAL_MAX = 6000; // was 3500 in 1.4.0
-const TOP_K = 16; // was 4 in 1.4.2, 8 in 1.4.3-1.4.12
-const CONTEXT_MAX_CHARS = 16000; // was 4200 in 1.4.2, 8000 in 1.4.3-1.4.12 (excerpts remain up to ~2200 chars)
+const TOP_K = 8; // 1.4.21: trimmed from 16 after verified syntheticQuestions boosted top-8 recall to 100% (Eval36) / 99.4% (Verified 173)
+const CONTEXT_MAX_CHARS = 10000; // 1.4.21: proportional trim from 16000 alongside TOP_K = 8
 // 1.4.4: hybrid retrieval (lexical + embeddings).
 const EMBED_MODEL = 'embeddinggemma';
 const EMBED_QUERY_PREFIX = 'task: question answering | query: ';
@@ -240,6 +241,8 @@ const WHO_PERFORMS_RE = /\bwho\b[^?.]*\b(?:bapti[sz]\w*|confirm\w*|ordain\w*|set
 const LEAD_CHARS = 420;
 const TAIL_WEIGHT = 0.2;
 const KEYWORD_WEIGHT = 1; // 1.4.16: weight of a site-help keyword word that is not already in the entry's title / text / chapter
+const SYNTHETIC_Q_WEIGHT = 1; // 1.4.20: weight of verified synthetic question tokens per distinct question (capped at SYNTHETIC_Q_MAX_TF)
+const SYNTHETIC_Q_MAX_TF = 2; // 1.4.20: cap per-section synthetic token count so enriched sections do not inflate doc length
 function buildIndex(raw) {
   const entries = (raw && Array.isArray(raw.entries) ? raw.entries : []).filter((e) => e && e.section && e.title && e.url && e.excerpt);
   const docs = entries.map((e) => {
@@ -252,6 +255,12 @@ function buildIndex(raw) {
     else { add(e.excerpt.slice(0, LEAD_CHARS), 1); add(e.excerpt.slice(LEAD_CHARS), TAIL_WEIGHT); }
     add(e.chapter, 0.5);
     if (e.kind === 'site' && e.keywords) for (const t of tokens(e.keywords)) if (!tf.has(t)) tf.set(t, KEYWORD_WEIGHT); // 1.4.16: only keyword words the entry does not already contain
+    if (e.kind !== 'site' && Array.isArray(e.syntheticQuestions) && e.syntheticQuestions.length) {
+      // 1.4.20: verified public Handbook questions (and paraphrases) indexed with capped TF so retrieval finds the right section faster without altering Handbook text.
+      const qtf = new Map();
+      for (const q of e.syntheticQuestions) for (const t of new Set(tokens(q))) qtf.set(t, Math.min(SYNTHETIC_Q_MAX_TF, (qtf.get(t) || 0) + 1));
+      for (const [t, c] of qtf) tf.set(t, (tf.get(t) || 0) + c * SYNTHETIC_Q_WEIGHT);
+    }
     let len = 0; for (const v of tf.values()) len += v;
     return { e, tf, len };
   });
@@ -261,7 +270,7 @@ function buildIndex(raw) {
   const bySection = new Map(entries.map((e) => [e.section, e]));
   const supplementsOf = new Map(); // 1.4.17: parent section -> its supplement entries, in index order
   for (const e of entries) if (e.supplement === true && e.parent && bySection.has(e.parent)) supplementsOf.set(e.parent, [...(supplementsOf.get(e.parent) || []), e]);
-  return { docs, df, avg, n: docs.length, bySection, supplementsOf, builtAt: (raw && raw.builtAt) || '' };
+  return { docs, df, avg, n: docs.length, bySection, supplementsOf, builtAt: (raw && raw.builtAt) || '', syntheticQuestionsUpdatedAt: (raw && raw.syntheticQuestionsMeta && raw.syntheticQuestionsMeta.updatedAt) || '' };
 }
 
 function retrieve(index, question, extra = '', k = TOP_K) { return retrieveScored(index, question, extra, k).map((x) => x.e); }
@@ -431,7 +440,7 @@ function isFollowUp(question, prevQuestion) {
   const overlap = q.filter((g) => g.some((t) => altTokens(t).every((w) => p.has(w)))).length;
   return overlap > 0 || DEPENDENT_RE.test(question);
 }
-const FOLLOWUP_MAX_ENTRIES = 16; // was 6 in 1.4.2, 8 in 1.4.3-1.4.12 (kept equal to TOP_K)
+const FOLLOWUP_MAX_ENTRIES = 8; // 1.4.21: kept equal to TOP_K (8)
 function followUpSections(idx, question, prevQuestion, prevAnswer, base) {
   const have = new Set(base.map((e) => e.section));
   const out = [];
@@ -582,6 +591,31 @@ function buildMessages(question, history, picked, prompt = SYSTEM_PROMPT) { // 1
     ...history,
     { role: 'user', content: question }
   ];
+}
+
+// 1.4.19 (Duane [pt1050u]): Dynamic num_ctx sizing (stepped buckets) and direct-section embedding short-circuit.
+const HANDBOOK_CTX_BUCKETS = [4096, 8192, 12288, NUM_CTX];
+const SITE_CTX_BUCKETS = [2048, 4096, SITE_TAB_NUM_CTX];
+const CTX_SAFETY_TOKENS = 512;
+const DIRECT_SECTION_RE = /\b\d{1,2}(?:\.\d+){1,5}\b/g;
+
+function computeNumCtx(messages, numPredict, maxCtx, buckets = HANDBOOK_CTX_BUCKETS) {
+  const totalChars = (Array.isArray(messages) ? messages : []).reduce((sum, m) => sum + String((m && m.content) || '').length, 0);
+  const needed = Math.ceil(totalChars / 3.2) + numPredict + CTX_SAFETY_TOKENS;
+  for (const b of buckets) {
+    if (b >= needed && b <= maxCtx) return b;
+  }
+  return maxCtx;
+}
+
+function extractDirectSections(index, question) {
+  if (!index || !index.bySection) return [];
+  return [...new Set((String(question || '').match(DIRECT_SECTION_RE) || []).filter((s) => index.bySection.has(s)))];
+}
+
+function shouldSkipEmbedding(index, question, history = []) {
+  if (Array.isArray(history) && history.length > 0) return false;
+  return extractDirectSections(index, question).length > 0;
 }
 
 // Server-owned citations: keep only supplied sections; strip any model-written links.
@@ -754,7 +788,7 @@ function defaultLog(level, obj) {
 
 // ---------------- handler ----------------
 function makeHandler({ db, admin, setCorsHeaders, isAllowedOrigin, getSecrets, fetchImpl = (...a) => fetch(...a),
-  now = () => new Date(), log = defaultLog, index: rawIndex = null, siteIndex: rawSiteIndex = null, upstreamTimeoutMs = UPSTREAM_TIMEOUT_MS, embeddings: rawEmbeddings = undefined }) {
+  now = () => new Date(), log = defaultLog, index: rawIndex = null, siteIndex: rawSiteIndex = null, upstreamTimeoutMs = UPSTREAM_TIMEOUT_MS, embeddings: rawEmbeddings = undefined, cache: injectedCache = undefined }) {
   let index = null;
   let hubIndex = null;
   const getIndex = () => (index || (index = buildIndex(rawIndex || require('./handbook-index.json'))));
@@ -767,25 +801,33 @@ function makeHandler({ db, admin, setCorsHeaders, isAllowedOrigin, getSecrets, f
     try {
       if (rawEmbeddings === false) emb = null;
       else {
-        const src = rawEmbeddings || { meta: JSON.parse(fs.readFileSync(path.join(__dirname, 'handbook-embeddings.json'), 'utf8')), buf: fs.readFileSync(path.join(__dirname, 'handbook-embeddings.f32')) };
-        emb = parseEmbeddings(src.meta, src.buf, getIndex());
+        const srcEmb = rawEmbeddings || { meta: JSON.parse(fs.readFileSync(path.join(__dirname, 'handbook-embeddings.json'), 'utf8')), buf: fs.readFileSync(path.join(__dirname, 'handbook-embeddings.f32')) };
+        emb = parseEmbeddings(srcEmb.meta, srcEmb.buf, getIndex());
       }
     } catch (_) { emb = null; }
     return emb;
   };
+  // 1.4.19: PII-guarded two-layer Q&A cache (in-memory LRU + server-only Firestore). Pass cache: false in tests to disable.
+  const qaCache = injectedCache === false ? null : (injectedCache || createQaCache({ db, now, log }));
 
-  async function callUpstream(pathName, init, timeoutMs) {
+  function getAuthSecrets() {
     let secrets;
     try { secrets = getSecrets(); } catch (_) { secrets = null; }
     const id = String((secrets && secrets.id) || '').trim();
     const secret = String((secrets && secrets.secret) || '').trim();
-    if (!id || !secret) return { ok: false, cls: 'no-secrets', status: 0 };
+    if (!id || !secret) return null;
+    return { id, secret };
+  }
+
+  async function callUpstream(pathName, init, timeoutMs) {
+    const creds = getAuthSecrets();
+    if (!creds) return { ok: false, cls: 'no-secrets', status: 0 };
     let r;
     try {
       r = await fetchImpl(`${UPSTREAM_BASE}${pathName}`, {
         ...init,
         redirect: 'manual',
-        headers: { ...(init.headers || {}), 'CF-Access-Client-Id': id, 'CF-Access-Client-Secret': secret },
+        headers: { ...(init.headers || {}), 'CF-Access-Client-Id': creds.id, 'CF-Access-Client-Secret': creds.secret },
         signal: AbortSignal.timeout(timeoutMs)
       });
     } catch (e) {
@@ -798,6 +840,107 @@ function makeHandler({ db, admin, setCorsHeaders, isAllowedOrigin, getSecrets, f
     try { json = JSON.parse(bodyText); } catch (_) { json = null; }
     if (!json || typeof json !== 'object') return { ok: false, cls: 'bad-response', status: 200 };
     return { ok: true, json, status: 200 };
+  }
+
+  // 1.4.19: Streaming Ollama /api/chat reader (NDJSON). Calls onToken(token) for visible body tokens while accumulating full text.
+  async function callUpstreamStream(pathName, init, timeoutMs, onToken, abortSignal) {
+    const creds = getAuthSecrets();
+    if (!creds) return { ok: false, cls: 'no-secrets', status: 0 };
+    const signals = [AbortSignal.timeout(timeoutMs)];
+    if (abortSignal) signals.push(abortSignal);
+    const signal = typeof AbortSignal.any === 'function' ? AbortSignal.any(signals) : signals[0];
+    let r;
+    try {
+      r = await fetchImpl(`${UPSTREAM_BASE}${pathName}`, {
+        ...init,
+        redirect: 'manual',
+        headers: { ...(init.headers || {}), 'CF-Access-Client-Id': creds.id, 'CF-Access-Client-Secret': creds.secret },
+        signal
+      });
+    } catch (e) {
+      return { ok: false, cls: errClass(e), status: 0 };
+    }
+    if (r.status !== 200) {
+      let bodyText = '';
+      try { bodyText = await r.text(); } catch (_) { bodyText = ''; }
+      return { ok: false, cls: classifyUpstream(r.status, r.headers, bodyText), status: r.status };
+    }
+
+    let fullText = '';
+    let evalCount = 0;
+    let doneReason = '';
+    let lineBuf = '';
+    let inSourceLine = false;
+    let currentLinePrefix = '';
+
+    const emitVisible = (chunk) => {
+      if (!chunk || inSourceLine) return;
+      // Hold back trailing "Source: ..." line from live deltas so it does not flash before final shaped source chips appear.
+      for (const part of chunk.split(/(?<=\n)/)) {
+        if (inSourceLine) break;
+        currentLinePrefix += part;
+        if (/^\s*\**\s*sources?\s*:/i.test(currentLinePrefix)) {
+          inSourceLine = true;
+          break;
+        }
+        onToken(part);
+        if (part.endsWith('\n')) currentLinePrefix = '';
+      }
+    };
+
+    const handleNdjsonLine = (rawLine) => {
+      const trimmed = rawLine.trim();
+      if (!trimmed) return;
+      let obj;
+      try { obj = JSON.parse(trimmed); } catch (_) { return; }
+      if (!obj || typeof obj !== 'object') return;
+      const piece = obj.message && typeof obj.message.content === 'string' ? obj.message.content : '';
+      if (piece) {
+        fullText += piece;
+        emitVisible(piece);
+      }
+      if (obj.done) {
+        if (Number.isInteger(obj.eval_count)) evalCount = obj.eval_count;
+        if (typeof obj.done_reason === 'string') doneReason = obj.done_reason;
+      }
+    };
+
+    try {
+      if (r.body && typeof r.body.getReader === 'function') {
+        const reader = r.body.getReader();
+        const decoder = new TextDecoder();
+        while (true) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          lineBuf += decoder.decode(value, { stream: true });
+          let nl;
+          while ((nl = lineBuf.indexOf('\n')) !== -1) {
+            handleNdjsonLine(lineBuf.slice(0, nl));
+            lineBuf = lineBuf.slice(nl + 1);
+          }
+        }
+        lineBuf += decoder.decode();
+        if (lineBuf.trim()) handleNdjsonLine(lineBuf);
+      } else if (r.body && typeof r.body[Symbol.asyncIterator] === 'function') {
+        const decoder = new TextDecoder();
+        for await (const chunk of r.body) {
+          lineBuf += typeof chunk === 'string' ? chunk : decoder.decode(chunk, { stream: true });
+          let nl;
+          while ((nl = lineBuf.indexOf('\n')) !== -1) {
+            handleNdjsonLine(lineBuf.slice(0, nl));
+            lineBuf = lineBuf.slice(nl + 1);
+          }
+        }
+        if (lineBuf.trim()) handleNdjsonLine(lineBuf);
+      } else {
+        const text = await r.text();
+        for (const l of text.split('\n')) handleNdjsonLine(l);
+      }
+    } catch (e) {
+      return { ok: false, cls: errClass(e), status: 200 };
+    }
+    if (!fullText.trim()) return { ok: false, cls: 'bad-response', status: 200 };
+    return { ok: true, content: fullText, evalCount, doneReason, status: 200 };
   }
 
   // Embeds the question on the same Ollama (Cloudflare Access) as the chat. Never throws and never fails the request: any problem returns a status
@@ -825,16 +968,64 @@ function makeHandler({ db, admin, setCorsHeaders, isAllowedOrigin, getSecrets, f
   return async (req, res) => {
     const t0 = Date.now();
     const meta = { outcome: 'error', upstream: 'none', ms: 0 };
+    let wantStream = false;
+    let sseStarted = false;
+    let clientClosed = false;
+    const clientAbort = new AbortController();
+    if (req && typeof req.on === 'function') {
+      req.on('close', () => {
+        if (!res.writableEnded) {
+          clientClosed = true;
+          clientAbort.abort();
+        }
+      });
+    }
+
+    const startSse = () => {
+      if (sseStarted || res.writableEnded || clientClosed) return;
+      sseStarted = true;
+      res.status(200);
+      res.set('Content-Type', 'text/event-stream; charset=utf-8');
+      res.set('Cache-Control', 'no-cache, no-transform');
+      res.set('X-Accel-Buffering', 'no');
+      if (typeof res.flushHeaders === 'function') res.flushHeaders();
+    };
+    const sseWrite = (eventName, payload) => {
+      if (res.writableEnded || clientClosed) return;
+      startSse();
+      res.write(`event: ${eventName}\ndata: ${JSON.stringify(payload)}\n\n`);
+    };
+
     const send = (status, body, level = 'info') => {
       meta.ms = Date.now() - t0;
       log(level, meta);
       res.set('Cache-Control', 'no-store');
       return res.status(status).json(body);
     };
+    const sendResult = (body, level = 'info') => {
+      if (!wantStream) return send(200, body, level);
+      meta.ms = Date.now() - t0;
+      log(level, meta);
+      if (!res.writableEnded && !clientClosed) {
+        sseWrite('done', body);
+        res.end();
+      }
+      return res;
+    };
     const unavailable = (cls, status) => {
       meta.outcome = cls; meta.upstream = status ? String(status) : 'none';
-      return send(503, { ok: false, code: 'assistant-unavailable', message: MSG.unavailable, handbookUrl: HANDBOOK_URL, reason: REASON_PUBLIC[cls] || 'origin' },
-        CONFIG_PROBLEM.has(cls) || cls === 'no-secrets' ? 'error' : 'warn');
+      const payload = { ok: false, code: 'assistant-unavailable', message: MSG.unavailable, handbookUrl: HANDBOOK_URL, reason: REASON_PUBLIC[cls] || 'origin' };
+      const level = CONFIG_PROBLEM.has(cls) || cls === 'no-secrets' ? 'error' : 'warn';
+      if (wantStream && sseStarted) {
+        meta.ms = Date.now() - t0;
+        log(level, meta);
+        if (!res.writableEnded && !clientClosed) {
+          sseWrite('error', payload);
+          res.end();
+        }
+        return res;
+      }
+      return send(503, payload, level);
     };
     try {
       setCorsHeaders(req, res);
@@ -844,6 +1035,8 @@ function makeHandler({ db, admin, setCorsHeaders, isAllowedOrigin, getSecrets, f
       const b = req.body && typeof req.body === 'object' ? req.body : {};
       const isStatus = b.action === 'status';
       const isAccess = b.action === 'access'; // UI tab check: no model call, not rate limited
+      wantStream = Boolean(b.stream) && !isStatus && !isAccess;
+      if (wantStream) meta.stream = true;
       const scope = (typeof b.scope === 'string' && SCOPES.has(b.scope)) ? b.scope : ''; // 1.4.14: '' (missing, unknown or 'org') = the 1.4.13 mixed behaviour
       if (scope) meta.scope = scope;
       const question = typeof b.question === 'string' ? b.question.trim() : '';
@@ -891,25 +1084,74 @@ function makeHandler({ db, admin, setCorsHeaders, isAllowedOrigin, getSecrets, f
       const courtesy = courtesyReply(question);
       if (courtesy) {
         meta.outcome = 'courtesy';
-        return send(200, { ok: true, code: 'ok', covered: false, courtesy: true, answer: courtesy, sources: [], handbookUrl: HANDBOOK_URL, truncated: false, indexBuilt: getIndex().builtAt });
+        return sendResult({ ok: true, code: 'ok', covered: false, courtesy: true, answer: courtesy, sources: [], handbookUrl: HANDBOOK_URL, truncated: false, cached: false, indexBuilt: getIndex().builtAt });
       }
       // 1.4.4: server-side safeguards, before any search, embedding or model call. A decline is answered with exactly MSG.refuse.
       const screen = screenQuestion(question);
       if (screen.decline) {
         meta.outcome = 'declined'; meta.guard = screen.reason;
-        return send(200, { ok: true, code: 'ok', covered: false, answer: MSG.refuse, sources: [], handbookUrl: HANDBOOK_URL, truncated: false, indexBuilt: getIndex().builtAt });
+        return sendResult({ ok: true, code: 'ok', covered: false, answer: MSG.refuse, sources: [], handbookUrl: HANDBOOK_URL, truncated: false, cached: false, indexBuilt: getIndex().builtAt });
       }
       const idx = getIndex();
       const lastUserMsg = [...history].reverse().find((x) => x.role === 'user');
       // On-topic = Church / Handbook / website vocabulary in the question, or a follow-up to an on-topic question. Off-topic + nothing found = MSG.refuse; on-topic + nothing found = the "couldn't find" messages.
       let onTopic = hasDomainTerm(question) || !!(lastUserMsg && isFollowUp(question, lastUserMsg.content) && hasDomainTerm(lastUserMsg.content));
       // 1.4.14: Gen Handbook tab: a clearly website-shaped question is pointed to the Website tab (server-owned text, no embedding, no model call). A follow-up stays on its tab.
-      const redirectToSite = () => { meta.outcome = 'redirect-site'; return send(200, { ok: true, code: 'ok', covered: false, redirect: 'site', answer: MSG.siteRedirect, sources: [], handbookUrl: HANDBOOK_URL, truncated: false, indexBuilt: idx.builtAt }); };
+      const redirectToSite = () => { meta.outcome = 'redirect-site'; return sendResult({ ok: true, code: 'ok', covered: false, redirect: 'site', answer: MSG.siteRedirect, sources: [], handbookUrl: HANDBOOK_URL, truncated: false, cached: false, indexBuilt: idx.builtAt }); };
       const handbookFollowUp = scope === 'handbook' && Boolean(lastUserMsg && isFollowUp(question, lastUserMsg.content));
       if (scope === 'handbook' && !handbookFollowUp && isSiteQuestion(idx, getSiteIndex(), question)) return redirectToSite();
+
       const siteScope = scope === 'site'; // Website tab: site-help index only, no embedding call
-      const eq = siteScope ? { status: 'off' } : await embedQuestion(embedQueryText(question, lastUserMsg ? lastUserMsg.content : ''));
+      const promptForScope = siteScope ? SITE_SYSTEM_PROMPT : SYSTEM_PROMPT;
+      const cacheScope = scope || 'mixed';
+      const cacheIndexKey = idx.syntheticQuestionsUpdatedAt ? `${idx.builtAt}|${idx.syntheticQuestionsUpdatedAt}` : idx.builtAt;
+      const cacheVersion = computeCacheVersion(MODEL, cacheIndexKey, promptForScope);
+      const piiQuestion = containsPiiOrPersonName(question);
+      const canUseCache = Boolean(qaCache) && history.length === 0 && !piiQuestion.blocked;
+      if (piiQuestion.blocked) meta.cache = 'skip-pii';
+      else if (history.length > 0) meta.cache = 'skip-followup';
+
+      // 1.4.19: Exact Q&A cache hit skips both /api/embed and /api/chat.
+      if (canUseCache) {
+        const exactHit = await qaCache.lookupExact(cacheScope, question, cacheVersion);
+        if (exactHit) {
+          meta.outcome = 'ok';
+          meta.cache = 'exact';
+          meta.hybrid = 'cache-skip';
+          return sendResult({
+            ok: true, code: 'ok', covered: true,
+            answer: exactHit.entry.answer, sources: exactHit.entry.sources,
+            handbookUrl: HANDBOOK_URL, truncated: Boolean(exactHit.entry.truncated),
+            cached: 'exact', indexBuilt: idx.builtAt
+          });
+        }
+      }
+
+      // 1.4.19: Direct section-number queries skip /api/embed and use exact lexical retrieval.
+      const skipEmbedDirect = !siteScope && shouldSkipEmbedding(idx, question, history);
+      const eq = siteScope
+        ? { status: 'off' }
+        : skipEmbedDirect
+          ? { status: 'direct-skip' }
+          : await embedQuestion(embedQueryText(question, lastUserMsg ? lastUserMsg.content : ''));
       meta.hybrid = eq.status; if (eq.cls) meta.embedErr = eq.cls;
+
+      // 1.4.19: Semantic Q&A cache hit (cosine >= 0.95) skips /api/chat.
+      if (canUseCache && eq.qvec) {
+        const semHit = await qaCache.lookupSemantic(cacheScope, eq.qvec, cacheVersion);
+        if (semHit) {
+          meta.outcome = 'ok';
+          meta.cache = 'semantic';
+          return sendResult({
+            ok: true, code: 'ok', covered: true,
+            answer: semHit.entry.answer, sources: semHit.entry.sources,
+            handbookUrl: HANDBOOK_URL, truncated: Boolean(semHit.entry.truncated),
+            cached: 'semantic', indexBuilt: idx.builtAt
+          });
+        }
+      }
+      if (canUseCache && !meta.cache) meta.cache = 'miss';
+
       const { rq, chosen, mode, picked, followUp } = siteScope
         ? selectSiteContext(getSiteIndex(), question, history)
         : selectContext(idx, scope === 'handbook' ? null : getSiteIndex(), question, history, eq.qvec ? { qvec: eq.qvec, emb: getEmb() } : null); // 1.4.14: scope 'handbook' passes no site index
@@ -920,42 +1162,80 @@ function makeHandler({ db, admin, setCorsHeaders, isAllowedOrigin, getSecrets, f
       if (!picked.length && scope === 'handbook' && onTopic && isWebsiteAsk(getSiteIndex(), question)) return redirectToSite(); // 1.4.15 (HE-16): the strong-site-match redirect now also needs a website-intent cue (isWebsiteAsk), so a Handbook question such as "Should non-members partake of the sacrament?" is not sent to the Website tab
       if (!picked.length) {
         meta.outcome = onTopic ? 'no-match' : 'declined'; if (!onTopic) meta.guard = 'nothing-found';
-        return send(200, { ok: true, code: 'ok', covered: false, answer: !onTopic ? MSG.refuse : siteScope ? MSG.siteNotCovered : rq.challenge ? MSG.challengeNotCovered : scope === 'handbook' ? MSG.notCovered : MSG.noMatch, sources: [], handbookUrl: HANDBOOK_URL, truncated: false, indexBuilt: idx.builtAt });
+        return sendResult({ ok: true, code: 'ok', covered: false, answer: !onTopic ? MSG.refuse : siteScope ? MSG.siteNotCovered : rq.challenge ? MSG.challengeNotCovered : scope === 'handbook' ? MSG.notCovered : MSG.noMatch, sources: [], handbookUrl: HANDBOOK_URL, truncated: false, cached: false, indexBuilt: idx.builtAt });
       }
 
-      const up = await callUpstream('/api/chat', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          model: MODEL, stream: false, think: false, keep_alive: -1,
-          options: { num_predict: siteScope ? SITE_TAB_NUM_PREDICT : NUM_PREDICT, num_ctx: siteScope ? SITE_TAB_NUM_CTX : NUM_CTX, temperature: 0.2, top_p: 0.9 },
-          messages: buildMessages(question, history, picked, siteScope ? SITE_SYSTEM_PROMPT : SYSTEM_PROMPT)
-        })
-      }, upstreamTimeoutMs);
-      if (!up.ok) return unavailable(up.cls, up.status);
-      const msg = up.json.message;
-      if (!msg || typeof msg.content !== 'string' || !msg.content.trim()) return unavailable('bad-response', 200);
-      meta.upstream = '200';
-      meta.evalCount = Number.isInteger(up.json.eval_count) ? up.json.eval_count : 0;
-      const truncated = up.json.done_reason === 'length';
+      const numPredict = siteScope ? SITE_TAB_NUM_PREDICT : NUM_PREDICT;
+      const messages = buildMessages(question, history, picked, promptForScope);
+      const numCtx = computeNumCtx(messages, numPredict, siteScope ? SITE_TAB_NUM_CTX : NUM_CTX, siteScope ? SITE_CTX_BUCKETS : HANDBOOK_CTX_BUCKETS);
+      meta.numCtx = numCtx;
+
+      const chatPayload = {
+        model: MODEL, stream: wantStream, think: false, keep_alive: -1,
+        options: { num_predict: numPredict, num_ctx: numCtx, temperature: 0.2, top_p: 0.9 },
+        messages
+      };
+
+      let rawContent = '';
+      let truncated = false;
+      if (wantStream) {
+        const up = await callUpstreamStream('/api/chat', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(chatPayload)
+        }, upstreamTimeoutMs, (token) => {
+          sseWrite('delta', { token });
+        }, clientAbort.signal);
+        if (clientClosed) {
+          meta.outcome = 'client-abort';
+          meta.ms = Date.now() - t0;
+          log('info', meta);
+          return res;
+        }
+        if (!up.ok) return unavailable(up.cls, up.status);
+        rawContent = up.content;
+        meta.upstream = '200';
+        meta.evalCount = Number.isInteger(up.evalCount) ? up.evalCount : 0;
+        truncated = up.doneReason === 'length';
+      } else {
+        const up = await callUpstream('/api/chat', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(chatPayload)
+        }, upstreamTimeoutMs);
+        if (!up.ok) return unavailable(up.cls, up.status);
+        const msg = up.json.message;
+        if (!msg || typeof msg.content !== 'string' || !msg.content.trim()) return unavailable('bad-response', 200);
+        rawContent = msg.content;
+        meta.upstream = '200';
+        meta.evalCount = Number.isInteger(up.json.eval_count) ? up.json.eval_count : 0;
+        truncated = up.json.done_reason === 'length';
+      }
       meta.truncated = truncated;
-      const shaped = shapeAnswer(msg.content, picked, siteScope ? { uncitedFallback: true } : undefined);
+      const shaped = shapeAnswer(rawContent, picked, siteScope ? { uncitedFallback: true } : undefined);
       if (!shaped.covered && !shaped.refused && !rq.challenge && mode !== 'site' && chosen.top >= (followUp ? PARTIAL_MIN_SCORE_FOLLOWUP : PARTIAL_MIN_SCORE)) {
         // 1.4.2: the model declined, but the search found strong Handbook sections. Say so softly and link the closest ones (server-owned citations).
         const near = picked.filter((e) => e.kind !== 'site').slice(0, 3).map(sourceOf);
         if (near.length) {
           meta.outcome = 'partial';
-          return send(200, { ok: true, code: 'ok', covered: true, partial: true, answer: MSG.partial, sources: near, handbookUrl: HANDBOOK_URL, truncated: false, indexBuilt: idx.builtAt });
+          return sendResult({ ok: true, code: 'ok', covered: true, partial: true, answer: MSG.partial, sources: near, handbookUrl: HANDBOOK_URL, truncated: false, cached: false, indexBuilt: idx.builtAt });
         }
       }
       if (!shaped.covered && scope === 'handbook' && !shaped.refused && onTopic && isWebsiteAsk(getSiteIndex(), question)) return redirectToSite(); // 1.4.15: the model declined a website question on the Handbook tab
       if (!shaped.covered) {
         const refuse = shaped.refused || !onTopic;
         meta.outcome = refuse ? 'declined' : 'not-covered'; if (refuse) meta.guard = shaped.refused ? 'model' : 'nothing-found';
-        return send(200, { ok: true, code: 'ok', covered: false, answer: refuse ? MSG.refuse : (rq.challenge && !siteScope) ? MSG.challengeNotCovered : (mode === 'site' ? MSG.siteNotCovered : MSG.notCovered), sources: [], handbookUrl: HANDBOOK_URL, truncated: false, indexBuilt: idx.builtAt });
+        return sendResult({ ok: true, code: 'ok', covered: false, answer: refuse ? MSG.refuse : (rq.challenge && !siteScope) ? MSG.challengeNotCovered : (mode === 'site' ? MSG.siteNotCovered : MSG.notCovered), sources: [], handbookUrl: HANDBOOK_URL, truncated: false, cached: false, indexBuilt: idx.builtAt });
       }
       meta.outcome = 'ok';
-      return send(200, { ok: true, code: 'ok', covered: true, answer: shaped.answer, sources: shaped.sources, handbookUrl: HANDBOOK_URL, truncated, indexBuilt: idx.builtAt });
+      if (canUseCache && !containsPiiOrPersonName(shaped.answer).blocked) {
+        qaCache.put({
+          scope: cacheScope, question, version: cacheVersion,
+          answer: shaped.answer, sources: shaped.sources,
+          truncated, partial: false, covered: true, qvec: eq.qvec || null
+        }).catch(() => {});
+      }
+      return sendResult({ ok: true, code: 'ok', covered: true, answer: shaped.answer, sources: shaped.sources, handbookUrl: HANDBOOK_URL, truncated, cached: false, indexBuilt: idx.builtAt });
     } catch (e) {
       meta.err = (e && (e.code || e.name)) ? String(e.code || e.name).slice(0, 40) : 'error';
       return unavailable('internal', 0);
@@ -965,7 +1245,10 @@ function makeHandler({ db, admin, setCorsHeaders, isAllowedOrigin, getSecrets, f
 
 module.exports = {
   makeHandler, isChallenge, retrievalQuery, embedQueryText, parseEmbeddings, embedRanking, retrieveHybrid, COS_FLOOR, RRF_K, EMBED_MODEL, isFollowUp, followUpSections, selectContext, withSupplements, buildMessages, retrieveScored, PARTIAL_MIN_SCORE, PARTIAL_MIN_SCORE_FOLLOWUP, buildIndex, buildSiteIndex, retrieve, choose, shapeAnswer, classifyUpstream, parseConfig, isAllowed, resolveLeader, cleanHistory, phoneVariants,
-  SYSTEM_PROMPT, MSG, MODEL, UPSTREAM_BASE, NUM_PREDICT, UPSTREAM_TIMEOUT_MS, DEFAULT_SEATS, DEFAULT_LIMITS, LIMITS_COLLECTION,
+  SYSTEM_PROMPT, MSG, MODEL, UPSTREAM_BASE, NUM_PREDICT, NUM_CTX, UPSTREAM_TIMEOUT_MS, DEFAULT_SEATS, DEFAULT_LIMITS, LIMITS_COLLECTION,
   SYN, queryGroups, SITE_K, SITE_CAP_HANDBOOK_QUERY, HUB_INTENT, TOP_K, CONTEXT_MAX_CHARS, LEX_RRF_WEIGHT,
-  isWebsiteAsk, SCOPES, SITE_TAB_K, SITE_TAB_MAX_CHARS, SITE_TAB_NUM_CTX, SITE_TAB_NUM_PREDICT, SITE_SYSTEM_PROMPT, SITE_REDIRECT_MIN_SCORE, selectSiteContext, isSiteQuestion, hasStrongSiteMatch
+  isWebsiteAsk, SCOPES, SITE_TAB_K, SITE_TAB_MAX_CHARS, SITE_TAB_NUM_CTX, SITE_TAB_NUM_PREDICT, SITE_SYSTEM_PROMPT, SITE_REDIRECT_MIN_SCORE, selectSiteContext, isSiteQuestion, hasStrongSiteMatch,
+  HANDBOOK_CTX_BUCKETS, SITE_CTX_BUCKETS, computeNumCtx, extractDirectSections, shouldSkipEmbedding,
+  SYNTHETIC_Q_WEIGHT, SYNTHETIC_Q_MAX_TF,
+  CACHE_COLLECTION, SEMANTIC_CACHE_THRESHOLD, containsPiiOrPersonName, hasPiiOrPersonName, normalizeCacheKey, computeCacheVersion, createQaCache
 };
