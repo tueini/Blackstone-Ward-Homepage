@@ -1,5 +1,9 @@
 #!/usr/bin/env node
 'use strict';
+// Home functions 1.4.20 (2026-12-25, Duane [pt1054u]): verified General Handbook synthetic questions. `attachVerifiedQuestions()` attaches covered, non-PII
+// verified questions (and paraphrase variants) from tests/eval/horus-verified-questions-eval.json onto matching section entries as `syntheticQuestions`
+// (NEVER expected answers or Bishop notes; NEVER not_covered rows). `--verified-only` attaches them to the existing index without re-crawling or changing `builtAt`.
+// Options: --verified-questions <path>, --verified-only.
 // Home functions 1.4.17 (2026-12-08, Duane [pt905u] [pt906u]): supplementary Church documents. scripts/handbook-supplements.json holds the entries of a Church PDF that a
 // Handbook section links to (first one: "Guiding Principles for Local Leaders", linked from 38.6.23). Every build appends them to the index (a rebuild never drops them), and
 // `--supplements-only` re-merges them into the EXISTING index without crawling the Handbook again. Options: --supplements <path>, --supplements-only.
@@ -67,6 +71,8 @@ const CHAPTERS = String(arg('--chapters', '')).trim() ? arg('--chapters').split(
 const OUT = path.resolve(arg('--out', path.join(__dirname, '..', 'functions', 'handbook-index.json')));
 const SUPPLEMENTS = path.resolve(arg('--supplements', path.join(__dirname, 'handbook-supplements.json')));
 const SUPPLEMENTS_ONLY = process.argv.includes('--supplements-only');
+const VERIFIED_QUESTIONS = path.resolve(arg('--verified-questions', path.join(__dirname, '..', 'tests', 'eval', 'horus-verified-questions-eval.json')));
+const VERIFIED_ONLY = process.argv.includes('--verified-only');
 // Soft cap per excerpt. Whole paragraphs / list items are kept (never cut mid-item); a list that is open at the cap is finished
 // up to HARD_EXCERPT (1.6x) so a section like 38.3 keeps every circumstance. Only a single paragraph longer than the cap is cut.
 const MAX_EXCERPT = Math.max(200, Math.min(2000, Number(arg('--max-excerpt', 1400)) || 1400));
@@ -165,7 +171,65 @@ function loadSupplements(file, entries, hard) {
   return out;
 }
 
+
+// 1.4.20: attach verified public Handbook questions (and non-PII paraphrase variants) as `syntheticQuestions` on matching
+// section entries to improve retrieval. Expected answers and Bishop notes are test-key only and are NEVER stored in the index.
+function attachVerifiedQuestions(file, entries) {
+  const cacheModPath = fs.existsSync(path.join(__dirname, '..', 'functions', 'handbookCache.js')) ? path.join(__dirname, '..', 'functions', 'handbookCache.js') : path.join(process.cwd(), 'functions', 'handbookCache.js');
+  const { containsPiiOrPersonName } = require(cacheModPath);
+  const raw = JSON.parse(fs.readFileSync(file, 'utf8'));
+  const items = Array.isArray(raw.items) ? raw.items : [];
+  const bySection = new Map(entries.map((e) => [e.section, e]));
+  for (const e of entries) delete e.syntheticQuestions;
+  const perSection = new Map();
+  let coveredQuestionRows = 0;
+  let skippedPii = 0;
+  for (const item of items) {
+    if (!item || item.kind !== 'covered') continue;
+    const secs = (Array.isArray(item.expected) ? item.expected : []).filter((s) => bySection.has(s));
+    if (!secs.length) continue;
+    const candidates = [item.question, ...(Array.isArray(item.paraphraseVariants) ? item.paraphraseVariants : [])]
+      .map((q) => String(q || '').trim())
+      .filter(Boolean);
+    const clean = [];
+    for (const q of candidates) {
+      if (containsPiiOrPersonName(q).blocked) { skippedPii++; continue; }
+      clean.push(q);
+    }
+    if (!clean.length) continue;
+    coveredQuestionRows++;
+    for (const sec of secs) {
+      let set = perSection.get(sec);
+      if (!set) { set = new Set(); perSection.set(sec, set); }
+      for (const q of clean) set.add(q);
+    }
+  }
+  let attachedStrings = 0;
+  for (const [sec, set] of perSection) {
+    const arr = [...set];
+    bySection.get(sec).syntheticQuestions = arr;
+    attachedStrings += arr.length;
+  }
+  return {
+    source: path.basename(file),
+    updatedAt: new Date().toISOString(),
+    coveredQuestionRows,
+    attachedStrings,
+    sectionsEnriched: perSection.size,
+    skippedPii
+  };
+}
+
 async function main() {
+  if (VERIFIED_ONLY) {
+    const cur = JSON.parse(fs.readFileSync(OUT, 'utf8'));
+    const curEntries = Array.isArray(cur.entries) ? cur.entries : [];
+    const meta = attachVerifiedQuestions(VERIFIED_QUESTIONS, curEntries);
+    // Keep cur.builtAt unchanged so handbook-embeddings.f32 remains in sync (no excerpt text changed).
+    fs.writeFileSync(OUT, JSON.stringify({ ...cur, syntheticQuestionsMeta: meta, entries: curEntries }) + '\n');
+    console.log(`verified questions only: ${meta.coveredQuestionRows} covered rows (${meta.attachedStrings} unique strings) attached to ${meta.sectionsEnriched} sections (skipped PII: ${meta.skippedPii}) -> ${OUT}`);
+    return;
+  }
   if (SUPPLEMENTS_ONLY) {
     const cur = JSON.parse(fs.readFileSync(OUT, 'utf8'));
     const base = (cur.entries || []).filter((e) => !e.supplement);
@@ -189,6 +253,8 @@ async function main() {
   const seen = new Set();
   const unique = entries.filter((e) => (seen.has(e.section) ? false : seen.add(e.section)));
   const sup = loadSupplements(SUPPLEMENTS, unique, HARD_EXCERPT); // 1.4.17: kept through every rebuild
+  const allEntries = [...unique, ...sup];
+  const syntheticQuestionsMeta = fs.existsSync(VERIFIED_QUESTIONS) ? attachVerifiedQuestions(VERIFIED_QUESTIONS, allEntries) : undefined;
   const doc = {
     builtAt: new Date().toISOString(),
     source: `${BASE}?lang=eng`,
@@ -196,7 +262,8 @@ async function main() {
     maxExcerpt: MAX_EXCERPT,
     maxExcerptHard: HARD_EXCERPT,
     chapters: CHAPTERS,
-    entries: [...unique, ...sup]
+    ...(syntheticQuestionsMeta ? { syntheticQuestionsMeta } : {}),
+    entries: allEntries
   };
   fs.writeFileSync(OUT, JSON.stringify(doc) + '\n');
   console.log(summary.join('\n'));
@@ -204,4 +271,4 @@ async function main() {
 }
 
 if (require.main === module) main().catch((e) => { console.error(e.message); process.exit(1); });
-module.exports = { parseChapter, shorten, assemble, decode, DEFAULT_CHAPTERS, loadSupplements };
+module.exports = { parseChapter, shorten, assemble, decode, DEFAULT_CHAPTERS, loadSupplements, attachVerifiedQuestions };

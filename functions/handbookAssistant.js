@@ -241,6 +241,8 @@ const WHO_PERFORMS_RE = /\bwho\b[^?.]*\b(?:bapti[sz]\w*|confirm\w*|ordain\w*|set
 const LEAD_CHARS = 420;
 const TAIL_WEIGHT = 0.2;
 const KEYWORD_WEIGHT = 1; // 1.4.16: weight of a site-help keyword word that is not already in the entry's title / text / chapter
+const SYNTHETIC_Q_WEIGHT = 1; // 1.4.20: weight of verified synthetic question tokens per distinct question (capped at SYNTHETIC_Q_MAX_TF)
+const SYNTHETIC_Q_MAX_TF = 2; // 1.4.20: cap per-section synthetic token count so enriched sections do not inflate doc length
 function buildIndex(raw) {
   const entries = (raw && Array.isArray(raw.entries) ? raw.entries : []).filter((e) => e && e.section && e.title && e.url && e.excerpt);
   const docs = entries.map((e) => {
@@ -253,6 +255,12 @@ function buildIndex(raw) {
     else { add(e.excerpt.slice(0, LEAD_CHARS), 1); add(e.excerpt.slice(LEAD_CHARS), TAIL_WEIGHT); }
     add(e.chapter, 0.5);
     if (e.kind === 'site' && e.keywords) for (const t of tokens(e.keywords)) if (!tf.has(t)) tf.set(t, KEYWORD_WEIGHT); // 1.4.16: only keyword words the entry does not already contain
+    if (e.kind !== 'site' && Array.isArray(e.syntheticQuestions) && e.syntheticQuestions.length) {
+      // 1.4.20: verified public Handbook questions (and paraphrases) indexed with capped TF so retrieval finds the right section faster without altering Handbook text.
+      const qtf = new Map();
+      for (const q of e.syntheticQuestions) for (const t of new Set(tokens(q))) qtf.set(t, Math.min(SYNTHETIC_Q_MAX_TF, (qtf.get(t) || 0) + 1));
+      for (const [t, c] of qtf) tf.set(t, (tf.get(t) || 0) + c * SYNTHETIC_Q_WEIGHT);
+    }
     let len = 0; for (const v of tf.values()) len += v;
     return { e, tf, len };
   });
@@ -262,7 +270,7 @@ function buildIndex(raw) {
   const bySection = new Map(entries.map((e) => [e.section, e]));
   const supplementsOf = new Map(); // 1.4.17: parent section -> its supplement entries, in index order
   for (const e of entries) if (e.supplement === true && e.parent && bySection.has(e.parent)) supplementsOf.set(e.parent, [...(supplementsOf.get(e.parent) || []), e]);
-  return { docs, df, avg, n: docs.length, bySection, supplementsOf, builtAt: (raw && raw.builtAt) || '' };
+  return { docs, df, avg, n: docs.length, bySection, supplementsOf, builtAt: (raw && raw.builtAt) || '', syntheticQuestionsUpdatedAt: (raw && raw.syntheticQuestionsMeta && raw.syntheticQuestionsMeta.updatedAt) || '' };
 }
 
 function retrieve(index, question, extra = '', k = TOP_K) { return retrieveScored(index, question, extra, k).map((x) => x.e); }
@@ -1096,7 +1104,8 @@ function makeHandler({ db, admin, setCorsHeaders, isAllowedOrigin, getSecrets, f
       const siteScope = scope === 'site'; // Website tab: site-help index only, no embedding call
       const promptForScope = siteScope ? SITE_SYSTEM_PROMPT : SYSTEM_PROMPT;
       const cacheScope = scope || 'mixed';
-      const cacheVersion = computeCacheVersion(MODEL, idx.builtAt, promptForScope);
+      const cacheIndexKey = idx.syntheticQuestionsUpdatedAt ? `${idx.builtAt}|${idx.syntheticQuestionsUpdatedAt}` : idx.builtAt;
+      const cacheVersion = computeCacheVersion(MODEL, cacheIndexKey, promptForScope);
       const piiQuestion = containsPiiOrPersonName(question);
       const canUseCache = Boolean(qaCache) && history.length === 0 && !piiQuestion.blocked;
       if (piiQuestion.blocked) meta.cache = 'skip-pii';
@@ -1240,5 +1249,6 @@ module.exports = {
   SYN, queryGroups, SITE_K, SITE_CAP_HANDBOOK_QUERY, HUB_INTENT, TOP_K, CONTEXT_MAX_CHARS, LEX_RRF_WEIGHT,
   isWebsiteAsk, SCOPES, SITE_TAB_K, SITE_TAB_MAX_CHARS, SITE_TAB_NUM_CTX, SITE_TAB_NUM_PREDICT, SITE_SYSTEM_PROMPT, SITE_REDIRECT_MIN_SCORE, selectSiteContext, isSiteQuestion, hasStrongSiteMatch,
   HANDBOOK_CTX_BUCKETS, SITE_CTX_BUCKETS, computeNumCtx, extractDirectSections, shouldSkipEmbedding,
+  SYNTHETIC_Q_WEIGHT, SYNTHETIC_Q_MAX_TF,
   CACHE_COLLECTION, SEMANTIC_CACHE_THRESHOLD, containsPiiOrPersonName, hasPiiOrPersonName, normalizeCacheKey, computeCacheVersion, createQaCache
 };
