@@ -212,6 +212,97 @@ describe('Optimization 1: PII & person-name detector', () => {
   });
 });
 
+// ---------- 1b. 1.4.23: Handbook institutional phrases no longer false-positive ----------
+describe('1.4.23: tightened PII / person-name filter (Handbook phrases allowed, real names still blocked)', () => {
+  it('allows the Handbook phrases that falsely blocked pre-warm answers', () => {
+    const allowed = [
+      'These health assessments are reviewed by the Missionary Department and the area office.',
+      'Leaders can see attendance in Member Tools.',
+      'A person outside his own ward must show a current Temple Recommend.',
+      'They only describe the process for preparing the Child Record Form and creating the membership record and Blessing Certificate.',
+      'A clerk first uses LCR to prepare an Aaronic Priesthood Ordination Record.',
+      '* **Original Certificate:** The ordinance can be validated with the original certificate issued at the time.',
+      '* **Young Single Adults (18-35):** May choose to be members of either their geographic ward or a YSA ward.',
+      '* **Single Adults (36-45):** May choose to be members of a single adult ward.',
+      '* **Temporary Attendance:** If a YSA plans to attend a ward temporarily, the record is kept in the ward they attend.',
+      '* **Hospitals or Care Facilities:** Records should be in the ward that can best serve them.',
+      '* **Other Assignments:** If assignments require members to move from their geographic ward, records are moved.',
+      '* **General Exceptions:** Rare exceptions require the consent of the bishops and stake presidents involved.',
+      '* **Other Exceptions:** Rare exceptions are approved by the stake president.',
+      '* **Other Options:** If neither a certificate nor witnesses are available, the ordination must be performed again.',
+      '* **Temporary Absence:** Records stay in the home ward during a short absence.',
+      'They must be created using Ward Directory and Map on ChurchofJesusChrist.org.',
+      '* **Move Restrictions:** If a member moves while formal membership restrictions are pending, a clerk may place one.',
+      '* **Formal Restrictions:** Formal Church membership restrictions are noted on a record by Church headquarters.',
+      'The clerk reviews the Individual Ordinance Summary for accuracy.',
+      '* **Priesthood Ordination:** This is received according to biological sex at birth.',
+      '* **Temple Ordinances:** These are received according to biological sex at birth.',
+      '* **Witness Testimony:** The ordinance can be validated by the written testimony of two Church members of record.',
+      'Additionally, the Quarterly Report provides insights for ministering efforts.',
+      'Presiding authorities, visiting high councilors, and General Officers should be invited to sit on the stand.',
+      'Do you believe in God as our Eternal Father, Jesus Christ as the Son of God and Savior?',
+      '* Are Church members of record at the time they give their testimony.',
+      '* Be Church members of record when giving testimony.'
+    ];
+    for (const t of allowed) {
+      const r = hc.containsPiiOrPersonName(t);
+      assert.equal(r.blocked, false, `False positive (${r.reason}) on: ${t}`);
+    }
+  });
+
+  it('still blocks every existing PII and real-name case', () => {
+    const blocked = [
+      'Email john.doe@example.com about tithing',
+      'Call 508-555-1234 for interview',
+      'Phone (508) 555-1234',
+      'SSN 123-45-6789',
+      'MRN 123-4567-8901',
+      'Record 00123456789',
+      'Born on 01/15/2010, can he be ordained?',
+      'DOB March 4, 2005',
+      'Lives at 123 Main Street',
+      'Can Brother Smith pass the sacrament?',
+      'Does Sister Sarah Johnson need a recommend?',
+      'Can Bishop Harris approve this?',
+      'Ask President Nelson about this policy',
+      'What should we do for John Smith?',
+      'Check Sarah\u2019s baptism record',
+      'Should we interview Emily Davis?',
+      'Can Michael Laverty stand in the circle?'
+    ];
+    for (const t of blocked) {
+      assert.equal(hc.containsPiiOrPersonName(t).blocked, true, `Expected blocked: ${t}`);
+    }
+  });
+
+  it('still blocks real names beside or inside an allowed Handbook phrase, and in list items', () => {
+    const blocked = [
+      'Brother Smith in Missionary Department',
+      'Contact Sister Jones about the Ward Directory',
+      'Member Tools shows Sarah Johnson',
+      'The Missionary Department Smith approved it',
+      'John Quarterly Report',
+      'Ask Elder Bednar about the Blessing Certificate',
+      '* John Smith should be interviewed',
+      '* Be John Smith present',
+      '* Are Church members of record? John Smith asked',
+      '1. John Smith will speak',
+      'Note: John Smith asked about the Quarterly Report',
+      'Joseph Smith restored the gospel',
+      'They also assess belief in the Restoration through Joseph Smith.'
+    ];
+    for (const t of blocked) {
+      assert.equal(hc.containsPiiOrPersonName(t).blocked, true, `Expected blocked: ${t}`);
+    }
+  });
+
+  it('does not change computeCacheVersion for the live 1.4.22 inputs', () => {
+    const idx = ha.buildIndex(rawIndex);
+    const key = idx.syntheticQuestionsUpdatedAt ? `${idx.builtAt}|${idx.syntheticQuestionsUpdatedAt}` : idx.builtAt;
+    assert.equal(hc.computeCacheVersion(ha.MODEL, key, ha.SYSTEM_PROMPT), 'gemma4:31b-mlx|2026-12-26T02:10:39.511Z|2026-12-26T02:11:04.487Z|7d28a2bb0575');
+  });
+});
+
 // ---------- 2. Two-Layer Q&A Cache ----------
 describe('Optimization 1: Exact + Semantic Q&A Cache', () => {
   it('serves exact cache hits without calling /api/embed or /api/chat', async () => {

@@ -56,7 +56,8 @@ const SENTENCE_STARTERS = new Set([
   'please', 'tell', 'explain', 'describe', 'list', 'give', 'show', 'help', 'check', 'find',
   'my', 'our', 'your', 'their', 'his', 'her', 'its', 'the', 'a', 'an', 'this', 'that', 'these', 'those',
   'some', 'any', 'all', 'no', 'not', 'we', 'i', 'you', 'they', 'he', 'she', 'it', 'there', 'here', 'yes', 'no',
-  'according', 'suppose', 'assuming', 'regarding'
+  'according', 'suppose', 'assuming', 'regarding',
+  'be' // v1.4.23: list items such as "* Be Church members of record ..."
 ]);
 
 // Non-name words that can legitimately follow a Church title (e.g. "Sister Missionaries", "President of the Church", "Brother of Jared").
@@ -66,6 +67,28 @@ const TITLE_NON_NAMES = new Set([
   'council', 'committee', 'counselor', 'counselors', 'jared', 'christ', 'god', 'jesus', 'lord', 'spirit',
   'and', 'or', 'of', 'in', 'to', 'for', 'at', 'on', 'is', 'are', 'was', 'were', 'can', 'may', 'must', 'should',
   'does', 'did', 'has', 'have', 'had', 'will', 'would', 'could', 'who', 'what', 'when', 'where', 'why', 'how'
+]);
+
+// v1.4.23 (2026-12-25, Duane [pt1060u]): exact multi-word Church / Handbook institutional phrases (departments, programs,
+// forms, records, reports, apps, ordinance terms, and capitalized bold list labels) that are NOT person names.
+// Matched only when the whole consecutive capitalized sequence equals the phrase, so a real name beside one
+// (e.g. "Missionary Department Smith", "John Quarterly Report") is still caught by the unknown-word check.
+const ALLOWED_CAP_PHRASES = new Set([
+  // Departments, offices & apps
+  'missionary department', 'member tools', 'church auditing department', 'temple department',
+  'global services department', 'meetinghouse facilities department', 'gospel library', 'family services',
+  // Records, forms, certificates & reports
+  'child record form', 'blessing certificate', 'confirmation certificate', 'original certificate',
+  'aaronic priesthood ordination record', 'melchizedek priesthood ordination record', 'individual ordinance summary',
+  'quarterly report', 'ward directory', 'family tree',
+  // Groups, callings & ordinance terms
+  'young single adults', 'young single adult', 'single adults', 'single adult', 'general officers', 'area seventies',
+  'priesthood ordination', 'priesthood ordinations', 'temple ordinances', 'eternal father',
+  // Record annotations
+  'move restrictions', 'move restriction', 'formal restrictions',
+  // Capitalized bold list labels seen in Handbook answers
+  'temporary attendance', 'temporary absence', 'care facilities', 'other assignments', 'other exceptions',
+  'general exceptions', 'other options', 'witness testimony', 'formal church'
 ]);
 
 const EMAIL_RE = /\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/i;
@@ -145,9 +168,17 @@ function containsPiiOrPersonName(text) {
   CAP_SEQ_RE.lastIndex = 0;
   while ((m = CAP_SEQ_RE.exec(s)) !== null) {
     const idx = m.index;
-    const atSentenceStart = idx === 0 || /[.!?\n]\s*$/.test(s.slice(Math.max(0, idx - 6), idx));
+    // v1.4.23: a list item ("* Are Church members ..."), optionally bold, or a colon/semicolon clause starts a sentence too.
+    const before = s.slice(Math.max(0, idx - 24), idx);
+    const atSentenceStart = idx === 0
+      || /[.!?\n]\s*$/.test(before)
+      || /(?:^|[\n.!?:;])\s*(?:[-*+•]|\d{1,2}[.)])\s+(?:\*\*|__)?\s*$/.test(before)
+      || /[:;]\s*(?:\*\*|__)?\s*$/.test(before);
     const words = m[1].split(/\s+/);
     const effective = (atSentenceStart && SENTENCE_STARTERS.has(cleanWord(words[0]))) ? words.slice(1) : words;
+    if (effective.length >= 2 && ALLOWED_CAP_PHRASES.has(effective.map(cleanWord).join(' '))) {
+      continue; // v1.4.23: exact institutional Handbook phrase, not a person name
+    }
     if (effective.length >= 2) {
       const unknownCount = effective.filter((w) => !isAllowedCapWord(w)).length;
       if (unknownCount >= 1) {
