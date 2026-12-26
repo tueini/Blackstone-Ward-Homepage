@@ -176,7 +176,7 @@ describe('Optimization 1: PII & person-name detector', () => {
       ['Can Brother Smith pass the sacrament?', 'titled-name'],
       ['Does Sister Sarah Johnson need a recommend?', 'titled-name'],
       ['Can Bishop Harris approve this?', 'titled-name'],
-      ['Ask President Nelson about this policy', 'titled-name'],
+      ['Ask President Smith about this policy', 'titled-name'], // 1.4.23: President Nelson is a published Church President and is now allowed ([pt1061u])
       ['What should we do for John Smith?', 'person-name'],
       ['Check Sarah\u2019s baptism record', 'person-name'],
       ['Should we interview Emily Davis?', 'person-name'],
@@ -264,7 +264,7 @@ describe('1.4.23: tightened PII / person-name filter (Handbook phrases allowed, 
       'Can Brother Smith pass the sacrament?',
       'Does Sister Sarah Johnson need a recommend?',
       'Can Bishop Harris approve this?',
-      'Ask President Nelson about this policy',
+      'Ask President Smith about this policy',
       'What should we do for John Smith?',
       'Check Sarah\u2019s baptism record',
       'Should we interview Emily Davis?',
@@ -288,8 +288,8 @@ describe('1.4.23: tightened PII / person-name filter (Handbook phrases allowed, 
       '* Are Church members of record? John Smith asked',
       '1. John Smith will speak',
       'Note: John Smith asked about the Quarterly Report',
-      'Joseph Smith restored the gospel',
-      'They also assess belief in the Restoration through Joseph Smith.'
+      'Brother Joseph Smith restored the gospel',
+      'They also assess belief in the Restoration through Joseph Smith and Sister Jane Doe.'
     ];
     for (const t of blocked) {
       assert.equal(hc.containsPiiOrPersonName(t).blocked, true, `Expected blocked: ${t}`);
@@ -300,6 +300,138 @@ describe('1.4.23: tightened PII / person-name filter (Handbook phrases allowed, 
     const idx = ha.buildIndex(rawIndex);
     const key = idx.syntheticQuestionsUpdatedAt ? `${idx.builtAt}|${idx.syntheticQuestionsUpdatedAt}` : idx.builtAt;
     assert.equal(hc.computeCacheVersion(ha.MODEL, key, ha.SYSTEM_PROMPT), 'gemma4:31b-mlx|2026-12-26T02:10:39.511Z|2026-12-26T02:11:04.487Z|7d28a2bb0575');
+  });
+});
+
+// ---------- 1c. 1.4.23: published Church leaders & historical names allowed (Duane [pt1061u], scope [pt1062u]) ----------
+describe('1.4.23: published Church leaders and historical names are not treated as member PII', () => {
+  it('allows Presidents of the Church, First Presidency, Twelve Apostles, and Restoration/scriptural names', () => {
+    const allowed = [
+      'Joseph Smith',
+      'Joseph Smith Jr.',
+      'The Restoration through Joseph Smith',
+      'Joseph Smith restored the gospel',
+      'They also assess belief in the Restoration through Joseph Smith.',
+      'Prophet Joseph Smith',
+      'the Prophet Joseph Smith taught that the purpose of Relief Society',
+      'Joseph Smith Translation, Mark 14:20',
+      'Brigham Young',
+      'John Taylor',
+      'President John Taylor',
+      'Wilford Woodruff',
+      'Lorenzo Snow',
+      'Joseph F. Smith',
+      'President Joseph F. Smith',
+      'Heber J. Grant',
+      'George Albert Smith',
+      'President George Albert Smith',
+      'David O. McKay',
+      'Joseph Fielding Smith',
+      'Harold B. Lee',
+      'Spencer W. Kimball',
+      'Ezra Taft Benson',
+      'Howard W. Hunter',
+      'Gordon B. Hinckley',
+      'Thomas S. Monson',
+      'Russell M. Nelson',
+      'President Russell M. Nelson',
+      'President Nelson',
+      'Ask President Nelson about this policy',
+      'President Nelson\u2019s counsel',
+      'Dallin H. Oaks',
+      'President Dallin H. Oaks',
+      'President Oaks',
+      'Henry B. Eyring',
+      'President Eyring',
+      'D. Todd Christofferson',
+      'Elder D. Todd Christofferson',
+      'President Christofferson',
+      'Jeffrey R. Holland',
+      'Elder Jeffrey R. Holland',
+      'Dieter F. Uchtdorf',
+      'Elder Dieter F. Uchtdorf',
+      'David A. Bednar',
+      'Elder David A. Bednar',
+      'Quentin L. Cook',
+      'Neil L. Andersen',
+      'Ronald A. Rasband',
+      'Gary E. Stevenson',
+      'Dale G. Renlund',
+      'Gerrit W. Gong',
+      'Ulisses Soares',
+      'Patrick Kearon',
+      'Boyd K. Packer',
+      'M. Russell Ballard',
+      'Oliver Cowdery',
+      'Oliver Cowdery\u2019s',
+      'Hyrum Smith',
+      'Emma Smith',
+      'Sidney Rigdon',
+      'Martin Harris',
+      'David Whitmer',
+      'Parley P. Pratt',
+      'Orson Pratt',
+      'Eliza R. Snow',
+      'John the Baptist',
+      'King Benjamin',
+      'King Benjamin\u2019s counsel',
+      'Alma the Younger',
+      'Captain Moroni',
+      'for Joseph Smith',
+      'about Brigham Young',
+      'The Missionary Department and Joseph Smith'
+    ];
+    for (const t of allowed) {
+      const r = hc.containsPiiOrPersonName(t);
+      assert.equal(r.blocked, false, `False positive (${r.reason}) on: ${t}`);
+    }
+  });
+
+  it('still blocks local member names, ambiguous titled surnames, Seventies, PII, and mixed cases', () => {
+    const blocked = [
+      'Brother John Smith',
+      'Sister Jane Doe',
+      'Bishop Harris',
+      'Duane Harris',
+      'President Smith',
+      'Ask President Smith about this policy',
+      'Elder Taylor',
+      'Elder Smith',
+      'Brother Taylor',
+      'Brother John Taylor',
+      'Elder John Taylor and Brother Taylor',
+      'Sister Emma Smith',
+      'Brother Hyrum Smith',
+      'Elder Bednar',
+      'Elder Holland',
+      'Elder Uchtdorf',
+      'President Lee',
+      'President Cook',
+      'Joseph Smith and Sister Jane Doe',
+      'President Holland and Sister Jane Doe',
+      'President Oaks, Sister Jane Doe',
+      'Duane Harris and Joseph Smith',
+      'President Nelson met Duane Harris',
+      'Joseph Smith interviewed Sarah Johnson',
+      'Elder Bednar and Brother Smith',
+      'W. Craig Zwick',
+      'Can Brother Smith pass the sacrament?',
+      'Does Sister Sarah Johnson need a recommend?',
+      'Can Bishop Harris approve this?',
+      'What should we do for John Smith?',
+      'Check Sarah\u2019s baptism record',
+      'Should we interview Emily Davis?',
+      'Can Michael Laverty stand in the circle?',
+      'John Quarterly Report',
+      'Email john.doe@example.com about tithing',
+      'Call 508-555-1234 for interview',
+      'Record 00123456789',
+      'Born on 01/15/2010, can he be ordained?',
+      'Lives at 123 Main Street'
+    ];
+    for (const t of blocked) {
+      assert.equal(hc.containsPiiOrPersonName(t).blocked, true, `Expected blocked: ${t}`);
+    }
   });
 });
 
