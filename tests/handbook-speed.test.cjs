@@ -176,7 +176,7 @@ describe('Optimization 1: PII & person-name detector', () => {
       ['Can Brother Smith pass the sacrament?', 'titled-name'],
       ['Does Sister Sarah Johnson need a recommend?', 'titled-name'],
       ['Can Bishop Harris approve this?', 'titled-name'],
-      ['Ask President Nelson about this policy', 'titled-name'],
+      ['Ask President Smith about this policy', 'titled-name'], // 1.4.23: President Nelson is a published Church President and is now allowed ([pt1061u])
       ['What should we do for John Smith?', 'person-name'],
       ['Check Sarah\u2019s baptism record', 'person-name'],
       ['Should we interview Emily Davis?', 'person-name'],
@@ -208,6 +208,229 @@ describe('Optimization 1: PII & person-name detector', () => {
     for (const q of allowed) {
       const r = hc.containsPiiOrPersonName(q);
       assert.equal(r.blocked, false, `False positive (${r.reason}) on: ${q}`);
+    }
+  });
+});
+
+// ---------- 1b. 1.4.23: Handbook institutional phrases no longer false-positive ----------
+describe('1.4.23: tightened PII / person-name filter (Handbook phrases allowed, real names still blocked)', () => {
+  it('allows the Handbook phrases that falsely blocked pre-warm answers', () => {
+    const allowed = [
+      'These health assessments are reviewed by the Missionary Department and the area office.',
+      'Leaders can see attendance in Member Tools.',
+      'A person outside his own ward must show a current Temple Recommend.',
+      'They only describe the process for preparing the Child Record Form and creating the membership record and Blessing Certificate.',
+      'A clerk first uses LCR to prepare an Aaronic Priesthood Ordination Record.',
+      '* **Original Certificate:** The ordinance can be validated with the original certificate issued at the time.',
+      '* **Young Single Adults (18-35):** May choose to be members of either their geographic ward or a YSA ward.',
+      '* **Single Adults (36-45):** May choose to be members of a single adult ward.',
+      '* **Temporary Attendance:** If a YSA plans to attend a ward temporarily, the record is kept in the ward they attend.',
+      '* **Hospitals or Care Facilities:** Records should be in the ward that can best serve them.',
+      '* **Other Assignments:** If assignments require members to move from their geographic ward, records are moved.',
+      '* **General Exceptions:** Rare exceptions require the consent of the bishops and stake presidents involved.',
+      '* **Other Exceptions:** Rare exceptions are approved by the stake president.',
+      '* **Other Options:** If neither a certificate nor witnesses are available, the ordination must be performed again.',
+      '* **Temporary Absence:** Records stay in the home ward during a short absence.',
+      'They must be created using Ward Directory and Map on ChurchofJesusChrist.org.',
+      '* **Move Restrictions:** If a member moves while formal membership restrictions are pending, a clerk may place one.',
+      '* **Formal Restrictions:** Formal Church membership restrictions are noted on a record by Church headquarters.',
+      'The clerk reviews the Individual Ordinance Summary for accuracy.',
+      '* **Priesthood Ordination:** This is received according to biological sex at birth.',
+      '* **Temple Ordinances:** These are received according to biological sex at birth.',
+      '* **Witness Testimony:** The ordinance can be validated by the written testimony of two Church members of record.',
+      'Additionally, the Quarterly Report provides insights for ministering efforts.',
+      'Presiding authorities, visiting high councilors, and General Officers should be invited to sit on the stand.',
+      'Do you believe in God as our Eternal Father, Jesus Christ as the Son of God and Savior?',
+      '* Are Church members of record at the time they give their testimony.',
+      '* Be Church members of record when giving testimony.'
+    ];
+    for (const t of allowed) {
+      const r = hc.containsPiiOrPersonName(t);
+      assert.equal(r.blocked, false, `False positive (${r.reason}) on: ${t}`);
+    }
+  });
+
+  it('still blocks every existing PII and real-name case', () => {
+    const blocked = [
+      'Email john.doe@example.com about tithing',
+      'Call 508-555-1234 for interview',
+      'Phone (508) 555-1234',
+      'SSN 123-45-6789',
+      'MRN 123-4567-8901',
+      'Record 00123456789',
+      'Born on 01/15/2010, can he be ordained?',
+      'DOB March 4, 2005',
+      'Lives at 123 Main Street',
+      'Can Brother Smith pass the sacrament?',
+      'Does Sister Sarah Johnson need a recommend?',
+      'Can Bishop Harris approve this?',
+      'Ask President Smith about this policy',
+      'What should we do for John Smith?',
+      'Check Sarah\u2019s baptism record',
+      'Should we interview Emily Davis?',
+      'Can Michael Laverty stand in the circle?'
+    ];
+    for (const t of blocked) {
+      assert.equal(hc.containsPiiOrPersonName(t).blocked, true, `Expected blocked: ${t}`);
+    }
+  });
+
+  it('still blocks real names beside or inside an allowed Handbook phrase, and in list items', () => {
+    const blocked = [
+      'Brother Smith in Missionary Department',
+      'Contact Sister Jones about the Ward Directory',
+      'Member Tools shows Sarah Johnson',
+      'The Missionary Department Smith approved it',
+      'John Quarterly Report',
+      'Ask Elder Bednar about the Blessing Certificate',
+      '* John Smith should be interviewed',
+      '* Be John Smith present',
+      '* Are Church members of record? John Smith asked',
+      '1. John Smith will speak',
+      'Note: John Smith asked about the Quarterly Report',
+      'Brother Joseph Smith restored the gospel',
+      'They also assess belief in the Restoration through Joseph Smith and Sister Jane Doe.'
+    ];
+    for (const t of blocked) {
+      assert.equal(hc.containsPiiOrPersonName(t).blocked, true, `Expected blocked: ${t}`);
+    }
+  });
+
+  it('does not change computeCacheVersion for the live 1.4.22 inputs', () => {
+    const idx = ha.buildIndex(rawIndex);
+    const key = idx.syntheticQuestionsUpdatedAt ? `${idx.builtAt}|${idx.syntheticQuestionsUpdatedAt}` : idx.builtAt;
+    assert.equal(hc.computeCacheVersion(ha.MODEL, key, ha.SYSTEM_PROMPT), 'gemma4:31b-mlx|2026-12-26T02:10:39.511Z|2026-12-26T02:11:04.487Z|7d28a2bb0575');
+  });
+});
+
+// ---------- 1c. 1.4.23: published Church leaders & historical names allowed (Duane [pt1061u], scope [pt1062u]) ----------
+describe('1.4.23: published Church leaders and historical names are not treated as member PII', () => {
+  it('allows Presidents of the Church, First Presidency, Twelve Apostles, and Restoration/scriptural names', () => {
+    const allowed = [
+      'Joseph Smith',
+      'Joseph Smith Jr.',
+      'The Restoration through Joseph Smith',
+      'Joseph Smith restored the gospel',
+      'They also assess belief in the Restoration through Joseph Smith.',
+      'Prophet Joseph Smith',
+      'the Prophet Joseph Smith taught that the purpose of Relief Society',
+      'Joseph Smith Translation, Mark 14:20',
+      'Brigham Young',
+      'John Taylor',
+      'President John Taylor',
+      'Wilford Woodruff',
+      'Lorenzo Snow',
+      'Joseph F. Smith',
+      'President Joseph F. Smith',
+      'Heber J. Grant',
+      'George Albert Smith',
+      'President George Albert Smith',
+      'David O. McKay',
+      'Joseph Fielding Smith',
+      'Harold B. Lee',
+      'Spencer W. Kimball',
+      'Ezra Taft Benson',
+      'Howard W. Hunter',
+      'Gordon B. Hinckley',
+      'Thomas S. Monson',
+      'Russell M. Nelson',
+      'President Russell M. Nelson',
+      'President Nelson',
+      'Ask President Nelson about this policy',
+      'President Nelson\u2019s counsel',
+      'Dallin H. Oaks',
+      'President Dallin H. Oaks',
+      'President Oaks',
+      'Henry B. Eyring',
+      'President Eyring',
+      'D. Todd Christofferson',
+      'Elder D. Todd Christofferson',
+      'President Christofferson',
+      'Jeffrey R. Holland',
+      'Elder Jeffrey R. Holland',
+      'Dieter F. Uchtdorf',
+      'Elder Dieter F. Uchtdorf',
+      'David A. Bednar',
+      'Elder David A. Bednar',
+      'Quentin L. Cook',
+      'Neil L. Andersen',
+      'Ronald A. Rasband',
+      'Gary E. Stevenson',
+      'Dale G. Renlund',
+      'Gerrit W. Gong',
+      'Ulisses Soares',
+      'Patrick Kearon',
+      'Boyd K. Packer',
+      'M. Russell Ballard',
+      'Oliver Cowdery',
+      'Oliver Cowdery\u2019s',
+      'Hyrum Smith',
+      'Emma Smith',
+      'Sidney Rigdon',
+      'Martin Harris',
+      'David Whitmer',
+      'Parley P. Pratt',
+      'Orson Pratt',
+      'Eliza R. Snow',
+      'John the Baptist',
+      'King Benjamin',
+      'King Benjamin\u2019s counsel',
+      'Alma the Younger',
+      'Captain Moroni',
+      'for Joseph Smith',
+      'about Brigham Young',
+      'The Missionary Department and Joseph Smith'
+    ];
+    for (const t of allowed) {
+      const r = hc.containsPiiOrPersonName(t);
+      assert.equal(r.blocked, false, `False positive (${r.reason}) on: ${t}`);
+    }
+  });
+
+  it('still blocks local member names, ambiguous titled surnames, Seventies, PII, and mixed cases', () => {
+    const blocked = [
+      'Brother John Smith',
+      'Sister Jane Doe',
+      'Bishop Harris',
+      'Duane Harris',
+      'President Smith',
+      'Ask President Smith about this policy',
+      'Elder Taylor',
+      'Elder Smith',
+      'Brother Taylor',
+      'Brother John Taylor',
+      'Elder John Taylor and Brother Taylor',
+      'Sister Emma Smith',
+      'Brother Hyrum Smith',
+      'Elder Bednar',
+      'Elder Holland',
+      'Elder Uchtdorf',
+      'President Lee',
+      'President Cook',
+      'Joseph Smith and Sister Jane Doe',
+      'President Holland and Sister Jane Doe',
+      'President Oaks, Sister Jane Doe',
+      'Duane Harris and Joseph Smith',
+      'President Nelson met Duane Harris',
+      'Joseph Smith interviewed Sarah Johnson',
+      'Elder Bednar and Brother Smith',
+      'W. Craig Zwick',
+      'Can Brother Smith pass the sacrament?',
+      'Does Sister Sarah Johnson need a recommend?',
+      'Can Bishop Harris approve this?',
+      'What should we do for John Smith?',
+      'Check Sarah\u2019s baptism record',
+      'Should we interview Emily Davis?',
+      'Can Michael Laverty stand in the circle?',
+      'John Quarterly Report',
+      'Email john.doe@example.com about tithing',
+      'Call 508-555-1234 for interview',
+      'Record 00123456789',
+      'Born on 01/15/2010, can he be ordained?',
+      'Lives at 123 Main Street'
+    ];
+    for (const t of blocked) {
+      assert.equal(hc.containsPiiOrPersonName(t).blocked, true, `Expected blocked: ${t}`);
     }
   });
 });

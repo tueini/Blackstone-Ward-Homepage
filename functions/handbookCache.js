@@ -56,7 +56,8 @@ const SENTENCE_STARTERS = new Set([
   'please', 'tell', 'explain', 'describe', 'list', 'give', 'show', 'help', 'check', 'find',
   'my', 'our', 'your', 'their', 'his', 'her', 'its', 'the', 'a', 'an', 'this', 'that', 'these', 'those',
   'some', 'any', 'all', 'no', 'not', 'we', 'i', 'you', 'they', 'he', 'she', 'it', 'there', 'here', 'yes', 'no',
-  'according', 'suppose', 'assuming', 'regarding'
+  'according', 'suppose', 'assuming', 'regarding',
+  'be' // v1.4.23: list items such as "* Be Church members of record ..."
 ]);
 
 // Non-name words that can legitimately follow a Church title (e.g. "Sister Missionaries", "President of the Church", "Brother of Jared").
@@ -67,6 +68,138 @@ const TITLE_NON_NAMES = new Set([
   'and', 'or', 'of', 'in', 'to', 'for', 'at', 'on', 'is', 'are', 'was', 'were', 'can', 'may', 'must', 'should',
   'does', 'did', 'has', 'have', 'had', 'will', 'would', 'could', 'who', 'what', 'when', 'where', 'why', 'how'
 ]);
+
+// v1.4.23 (2026-12-25, Duane [pt1060u]): exact multi-word Church / Handbook institutional phrases (departments, programs,
+// forms, records, reports, apps, ordinance terms, and capitalized bold list labels) that are NOT person names.
+// Matched only when the whole consecutive capitalized sequence equals the phrase, so a real name beside one
+// (e.g. "Missionary Department Smith", "John Quarterly Report") is still caught by the unknown-word check.
+const ALLOWED_CAP_PHRASES = new Set([
+  // Departments, offices & apps
+  'missionary department', 'member tools', 'church auditing department', 'temple department',
+  'global services department', 'meetinghouse facilities department', 'gospel library', 'family services',
+  // Records, forms, certificates & reports
+  'child record form', 'blessing certificate', 'confirmation certificate', 'original certificate',
+  'aaronic priesthood ordination record', 'melchizedek priesthood ordination record', 'individual ordinance summary',
+  'quarterly report', 'ward directory', 'family tree',
+  // Groups, callings & ordinance terms
+  'young single adults', 'young single adult', 'single adults', 'single adult', 'general officers', 'area seventies',
+  'priesthood ordination', 'priesthood ordinations', 'temple ordinances', 'eternal father',
+  // Record annotations
+  'move restrictions', 'move restriction', 'formal restrictions',
+  // Capitalized bold list labels seen in Handbook answers
+  'temporary attendance', 'temporary absence', 'care facilities', 'other assignments', 'other exceptions',
+  'general exceptions', 'other options', 'witness testimony', 'formal church'
+]);
+
+// v1.4.23 (2026-12-25, Duane [pt1061u], scope [pt1062u]): published Church leaders and historical names that Horus answers
+// may cite. Leaders are limited to Presidents of the Church, First Presidency counselors, and the Quorum of the Twelve
+// Apostles (historical and current). Seventies, Area Seventies, the Presiding Bishopric, and General Officers are NOT included.
+// Stored as written; a middle initial matches with or without its period.
+const PUBLISHED_CHURCH_NAMES = [
+  // Presidents of the Church
+  'Joseph Smith', 'Brigham Young', 'John Taylor', 'Wilford Woodruff', 'Lorenzo Snow', 'Joseph F. Smith',
+  'Heber J. Grant', 'George Albert Smith', 'David O. McKay', 'Joseph Fielding Smith', 'Harold B. Lee',
+  'Spencer W. Kimball', 'Ezra Taft Benson', 'Howard W. Hunter', 'Gordon B. Hinckley', 'Thomas S. Monson',
+  'Russell M. Nelson', 'Dallin H. Oaks',
+  // First Presidency counselors and Quorum of the Twelve Apostles (historical and current)
+  'Sidney Rigdon', 'Frederick G. Williams', 'Hyrum Smith', 'George A. Smith', 'Jedediah M. Grant',
+  'Daniel H. Wells', 'George Q. Cannon', 'Anthon H. Lund', 'John Henry Smith',
+  'Charles W. Penrose', 'Anthony W. Ivins', 'J. Reuben Clark', 'Stephen L. Richards', 'Henry D. Moyle',
+  'Hugh B. Brown', 'N. Eldon Tanner', 'Marion G. Romney', 'James E. Faust', 'Henry B. Eyring',
+  'Dieter F. Uchtdorf', 'D. Todd Christofferson',
+  'Oliver Cowdery', 'David Whitmer', 'Parley P. Pratt', 'Orson Pratt', 'Orson Hyde', 'William E. McLellin',
+  'Luke S. Johnson', 'Lyman E. Johnson', 'William Smith', 'John E. Page', 'John F. Boynton', 'Lyman Wight',
+  'Amasa M. Lyman', 'Ezra T. Benson', 'Charles C. Rich', 'Franklin D. Richards', 'George Teasdale',
+  'Heber C. Kimball', 'Orson F. Whitney', 'Abraham O. Woodruff', 'Rudger Clawson', 'Reed Smoot',
+  'Hyrum M. Smith', 'George F. Richards', 'James E. Talmage',
+  'Richard R. Lyman', 'Melvin J. Ballard', 'John A. Widtsoe', 'Joseph F. Merrill',
+  'Charles A. Callis', 'Albert E. Bowen', 'Sylvester Q. Cannon',
+  'Mark E. Petersen', 'Matthew Cowley', 'Delbert L. Stapley',
+  'LeGrand Richards', 'Adam S. Bennion', 'Richard L. Evans', 'George Q. Morris',
+  'Boyd K. Packer', 'Marvin J. Ashton', 'Bruce R. McConkie', 'L. Tom Perry', 'David B. Haight',
+  'Neal A. Maxwell', 'M. Russell Ballard', 'Joseph B. Wirthlin', 'Richard G. Scott',
+  'Robert D. Hales', 'Jeffrey R. Holland', 'David A. Bednar',
+  'Quentin L. Cook', 'Neil L. Andersen', 'Ronald A. Rasband', 'Gary E. Stevenson',
+  'Dale G. Renlund', 'Gerrit W. Gong', 'Ulisses Soares', 'Patrick Kearon'
+];
+
+// Restoration and scriptural historical names (Duane [pt1061u]).
+const HISTORICAL_CHURCH_NAMES = [
+  'Joseph Smith Jr', 'Joseph Smith Sr', 'Hyrum Smith', 'Emma Smith', 'Lucy Mack Smith', 'Samuel Smith',
+  'Oliver Cowdery', 'Sidney Rigdon', 'Martin Harris', 'David Whitmer', 'John Whitmer', 'Mary Whitmer',
+  'Parley P. Pratt', 'Orson Pratt', 'Eliza R. Snow', 'Newel K. Whitney', 'Edward Partridge',
+  'John the Baptist', 'King Benjamin', 'Alma the Younger', 'Captain Moroni', 'Mormon', 'Moroni', 'Nephi',
+  'Lehi', 'Samuel the Lamanite'
+  // Single given names (John, Peter, Paul, James, Moses, Adam, ...) are deliberately NOT masked: alone they
+  // are rarely flagged, and masking them would hide a member's first name (e.g. "John Quarterly Report").
+];
+
+// Surnames that identify exactly one published President / First Presidency counselor / Apostle AND are distinctive.
+// Used only for "President <Surname>" / "Prophet <Surname>". Ambiguous or common surnames (Smith, Taylor, Young,
+// Lee, Cook, Scott, Brown, Clark, Snow, Pratt, Richards, Perry, Grant, Benson, Kimball, Romney, Maxwell) are excluded,
+// so "President Smith" stays blocked. Elder/Bishop/Brother/Sister + surname alone is never allowed by this list.
+const PUBLISHED_LEADER_SURNAMES = new Set([
+  'oaks', 'nelson', 'hinckley', 'monson', 'eyring', 'uchtdorf', 'christofferson', 'holland', 'bednar',
+  'andersen', 'rasband', 'stevenson', 'renlund', 'gong', 'soares', 'kearon', 'packer', 'mckay', 'woodruff',
+  'hunter', 'kimball', 'benson', 'faust', 'wirthlin', 'mcconkie', 'ballard', 'hales', 'ashton',
+  'petersen', 'tanner', 'whitmer', 'cowdery', 'rigdon'
+]);
+
+function nameToPattern(name) {
+  return name.split(/\s+/).map((tok) => {
+    const esc = tok.replace(/\./g, '\\.');
+    return /^[A-Z]\.$/.test(tok) ? esc.replace(/\\.$/, '\\.?') : esc;
+  }).join('\\s+');
+}
+
+const PUBLISHED_NAME_ALT = [...new Set([...PUBLISHED_CHURCH_NAMES, ...HISTORICAL_CHURCH_NAMES])]
+  .sort((a, b) => b.length - a.length)
+  .map(nameToPattern)
+  .join('|');
+// Full published name, optional ", Jr."/" Jr.", optional possessive. Not part of a longer name.
+const PUBLISHED_FULL_NAME_RE = new RegExp(
+  '(?<![A-Za-z])(?:' + PUBLISHED_NAME_ALT + ')(?:\\s*,?\\s+(?:Jr|Sr)\\.?)?(?:[\'\\u2019]s)?(?![A-Za-z])',
+  'g'
+);
+// Titles that may precede a published leader's full name.
+const PUBLISHED_TITLE_BEFORE_RE = /\b(?:President|Pres\.|Elder|Prophet)\s+$/;
+// Local/member titles: a published name right after one of these stays blocked (e.g. "Brother John Taylor").
+const LOCAL_TITLE_BEFORE_RE = /\b(?:Brother|Bro\.|Sister|Sis\.|Bishop|Bp\.|Counselor|Patriarch|Mr\.?|Mrs\.?|Ms\.?|Miss|Dr\.?)\s+$/;
+const PRESIDENT_SURNAME_RE = /\b(President|Pres\.|Prophet)\s+([A-Z][a-z-]{1,24})(?:['\u2019]s)?(?![A-Za-z])/g;
+
+/**
+ * v1.4.23: replace published leader / historical names with a neutral allowed word before the person-name checks.
+ * - Full published names are masked unless immediately preceded by a local/member title (Brother, Sister, Bishop, ...).
+ * - A preceding President/Elder/Prophet is masked together with a full published name.
+ * - "President <Surname>" / "Prophet <Surname>" is masked only for distinctive surnames of published leaders.
+ */
+function maskPublishedChurchNames(text) {
+  let s = String(text || '');
+  PUBLISHED_FULL_NAME_RE.lastIndex = 0;
+  let out = '';
+  let last = 0;
+  let m;
+  while ((m = PUBLISHED_FULL_NAME_RE.exec(s)) !== null) {
+    const start = m.index;
+    const prev = s.slice(Math.max(0, start - 16), start);
+    if (LOCAL_TITLE_BEFORE_RE.test(prev)) continue;
+    let from = start;
+    const tm = PUBLISHED_TITLE_BEFORE_RE.exec(prev);
+    if (tm) from = start - tm[0].length;
+    if (from < last) continue;
+    out += s.slice(last, from) + 'church';
+    last = start + m[0].length;
+  }
+  out += s.slice(last);
+  s = out;
+  s = s.replace(PRESIDENT_SURNAME_RE, (all, title, surname, offset, whole) => {
+    if (!PUBLISHED_LEADER_SURNAMES.has(surname.toLowerCase())) return all;
+    const prev = whole.slice(Math.max(0, offset - 16), offset);
+    if (LOCAL_TITLE_BEFORE_RE.test(prev)) return all;
+    return 'church';
+  });
+  return s;
+}
 
 const EMAIL_RE = /\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/i;
 const PHONE_RE = /(?<!\d)(?:\+?1[-.\s]?)?(?:\(\d{3}\)|\d{3})[-.\s]\d{3}[-.\s]\d{4}(?!\d)/;
@@ -98,8 +231,11 @@ function isAllowedCapWord(w) {
  * blocked === true means the text contains PII or a specific person's name and must NOT read from or write to cache.
  */
 function containsPiiOrPersonName(text) {
-  const s = String(text || '');
+  let s = String(text || ''); // v1.4.23: let, so published names can be masked below
   if (!s.trim()) return { blocked: false, reason: null };
+
+  // v1.4.23: published Church leaders and historical names are not member PII (see maskPublishedChurchNames).
+  s = maskPublishedChurchNames(s);
 
   if (EMAIL_RE.test(s)) return { blocked: true, reason: 'email' };
   if (PHONE_RE.test(s)) return { blocked: true, reason: 'phone' };
@@ -145,9 +281,17 @@ function containsPiiOrPersonName(text) {
   CAP_SEQ_RE.lastIndex = 0;
   while ((m = CAP_SEQ_RE.exec(s)) !== null) {
     const idx = m.index;
-    const atSentenceStart = idx === 0 || /[.!?\n]\s*$/.test(s.slice(Math.max(0, idx - 6), idx));
+    // v1.4.23: a list item ("* Are Church members ..."), optionally bold, or a colon/semicolon clause starts a sentence too.
+    const before = s.slice(Math.max(0, idx - 24), idx);
+    const atSentenceStart = idx === 0
+      || /[.!?\n]\s*$/.test(before)
+      || /(?:^|[\n.!?:;])\s*(?:[-*+•]|\d{1,2}[.)])\s+(?:\*\*|__)?\s*$/.test(before)
+      || /[:;]\s*(?:\*\*|__)?\s*$/.test(before);
     const words = m[1].split(/\s+/);
     const effective = (atSentenceStart && SENTENCE_STARTERS.has(cleanWord(words[0]))) ? words.slice(1) : words;
+    if (effective.length >= 2 && ALLOWED_CAP_PHRASES.has(effective.map(cleanWord).join(' '))) {
+      continue; // v1.4.23: exact institutional Handbook phrase, not a person name
+    }
     if (effective.length >= 2) {
       const unknownCount = effective.filter((w) => !isAllowedCapWord(w)).length;
       if (unknownCount >= 1) {
