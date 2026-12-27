@@ -5,6 +5,7 @@ import {
   getDocs,
   getDoc,
   setDoc,
+  updateDoc,
   doc,
   onSnapshot,
   query,
@@ -17,7 +18,7 @@ import {
   signInWithCustomToken,
   onAuthStateChanged
 } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
-import { loginWithCloudPasskey } from "./passkey-client.js?v=1.2.105";
+import { loginWithCloudPasskey } from "./passkey-client.js?v=1.2.107";
 
 // ======================== FIREBASE CONFIGURATION ========================
 const firebaseConfig = {
@@ -34,7 +35,7 @@ const app = initializeApp(firebaseConfig);
 const db = getFirestore(app);
 const auth = getAuth(app);
 
-const MUSIC_PLANNER_VERSION = "1.2.105";
+const MUSIC_PLANNER_VERSION = "1.2.107";
 { const gv = document.getElementById("music-gate-version-label"); if (gv) gv.textContent = `Music Planner • Version ${MUSIC_PLANNER_VERSION}`; } // v1.2.83: version on sign-in screen
 
 const BISHOPRIC_IDS = new Set([
@@ -1265,7 +1266,12 @@ async function loadDataAndSyncFirestore() {
         }
         if (data.sundays) {
           Object.entries(data.sundays).forEach(([dKey, sVal]) => {
-            sundaysMap[dKey] = { ...(sundaysMap[dKey] || {}), ...sVal };
+            const localBefore = sundaysMap[dKey];
+            const merged = { ...(sundaysMap[dKey] || {}), ...sVal };
+            // Home v1.2.107 (same as Bish v1.3.85): keep music fields edited in this tab but not yet saved
+            const edited = musicEditedFields.get(dKey);
+            if (edited && localBefore) edited.forEach(f => { if (localBefore[f] !== undefined) merged[f] = localBefore[f]; });
+            sundaysMap[dKey] = merged;
           });
         }
         ensureAllAvailableSacramentYearsInitialized();
@@ -1305,6 +1311,104 @@ async function loadDataAndSyncFirestore() {
   }
 }
 
+// Home v1.2.107, same as Bish v1.3.85 (Duane t1107u-t1109u): Music Planner save safeguard. The main Sunday card is the source of truth.
+// Saves write only the music fields edited in this Music Planner tab, each as a field-level dot-path
+// (sundays.<date>.<field>), and never the whole sundays map, months, start times, or non-music Sunday fields.
+const musicEditedFields = new Map(); // dateKey -> Set of music field keys edited in this tab
+const musicEditedLists = new Set();  // "choristers" / "accompanists" when those tables were edited in this tab
+let musicPersistChain = Promise.resolve();
+const MUSIC_SUNDAY_FIELDS = ["chorister", "organist", "openingHymn", "sacramentHymn", "intermediateType", "intermediateHymn", "musicalNumber", "closingHymn", "specialMusicSlots", "closingType", "closingMusicalNumber"];
+
+function musicMarkFieldEdited(dateKey, field) {
+  if (!dateKey || !field) return;
+  if (!musicEditedFields.has(dateKey)) musicEditedFields.set(dateKey, new Set());
+  musicEditedFields.get(dateKey).add(field);
+}
+function musicFieldForControl(t) {
+  if (!t || typeof t.getAttribute !== "function") return null;
+  const dStr = t.getAttribute("data-music-sunday");
+  const f = t.getAttribute("data-music-field");
+  if (!dStr || !f) return null;
+  if (/^special\d+$/.test(f) || f === "specialMusicalNumber" || f === "specialSlotType") return { dStr, field: "specialMusicSlots", slots: true };
+  if (f === "intermediateType") return { dStr, field: "intermediateType" };
+  if (MUSIC_SUNDAY_FIELDS.includes(f)) return { dStr, field: f };
+  return null;
+}
+function musicRecordControlEdit(e) {
+  const hit = musicFieldForControl(e.target);
+  if (!hit) return;
+  musicMarkFieldEdited(hit.dStr, hit.field);
+  if (hit.slots) {
+    musicMarkFieldEdited(hit.dStr, "intermediateType");
+    musicMarkFieldEdited(hit.dStr, "intermediateHymn");
+    musicMarkFieldEdited(hit.dStr, "musicalNumber");
+  }
+}
+function musicRecordClick(e) {
+  const t = e.target;
+  if (!t || typeof t.closest !== "function") return;
+  const add = t.closest("[data-music-add-special-slot]");
+  const rem = t.closest("[data-music-remove-special-slot]");
+  const slotDate = add ? add.getAttribute("data-music-add-special-slot") : (rem ? (rem.getAttribute("data-music-remove-special-slot") || "").split("__")[0] : "");
+  if (slotDate) {
+    ["specialMusicSlots", "intermediateType", "intermediateHymn", "musicalNumber"].forEach(f => musicMarkFieldEdited(slotDate, f));
+    return;
+  }
+  const hymnPick = t.closest("[data-pick-music-hymn]");
+  if (hymnPick) {
+    const dStr = hymnPick.getAttribute("data-pick-sunday") || "";
+    const f = hymnPick.getAttribute("data-pick-field") || "";
+    if (/^special\d+$/.test(f)) ["specialMusicSlots", "intermediateType", "intermediateHymn", "musicalNumber"].forEach(x => musicMarkFieldEdited(dStr, x));
+    else if (MUSIC_SUNDAY_FIELDS.includes(f)) musicMarkFieldEdited(dStr, f);
+    return;
+  }
+  const personPick = t.closest("[data-pick-music-person]");
+  if (personPick) {
+    const dStr = personPick.getAttribute("data-pick-sunday") || "";
+    const f = personPick.getAttribute("data-pick-field") || "";
+    musicMarkFieldEdited(dStr, f === "chorister" ? "chorister" : "organist");
+    return;
+  }
+  if (t.closest("[data-music-chor-save], [data-music-chor-del]")) musicEditedLists.add("choristers");
+  if (t.closest("[data-music-acc-save], [data-music-acc-del]")) musicEditedLists.add("accompanists");
+}
+if (typeof document !== "undefined") {
+  ["input", "change"].forEach(evt => document.addEventListener(evt, (e) => { try { musicRecordControlEdit(e); } catch (_) {} }, true));
+  document.addEventListener("click", (e) => { try { musicRecordClick(e); } catch (_) {} }, true);
+  document.addEventListener("submit", (e) => {
+    const id = e.target?.id || "";
+    if (/chorister/i.test(id)) musicEditedLists.add("choristers");
+    if (/accompanist/i.test(id)) musicEditedLists.add("accompanists");
+  }, true);
+}
+
+function musicSameValue(a, b) {
+  if (a === b) return true;
+  if ((a === undefined || a === null || a === "") && (b === undefined || b === null || b === "")) return true;
+  try { return JSON.stringify(a ?? null) === JSON.stringify(b ?? null); } catch (_) { return false; }
+}
+
+function buildMusicFieldPatch(existing) {
+  const patch = {};
+  const remoteSundays = existing?.sundays && typeof existing.sundays === "object" ? existing.sundays : {};
+  musicEditedFields.forEach((fields, dKey) => {
+    const localS = sundaysMap[dKey];
+    if (!localS) return;
+    const remoteS = remoteSundays[dKey] || {};
+    fields.forEach(field => {
+      if (!MUSIC_SUNDAY_FIELDS.includes(field)) return; // never touch non-music Sunday fields
+      const val = localS[field];
+      if (val === undefined) return;
+      if (musicSameValue(val, remoteS[field])) return;
+      // The field was explicitly edited in this tab, so an intentional clear is allowed.
+      patch["sundays." + dKey + "." + field] = val;
+    });
+  });
+  if (musicEditedLists.has("choristers") && !musicSameValue(choristersList, existing?.choristers)) patch.choristers = choristersList;
+  if (musicEditedLists.has("accompanists") && !musicSameValue(accompanistsList, existing?.accompanists)) patch.accompanists = accompanistsList;
+  return patch;
+}
+
 async function persistMusicToFirestore(statusMessage = "✓ Saved & Synced to Bishopric Hub") {
   const topSt = document.getElementById("music-sync-status");
   const botSt = document.getElementById("music-bottom-save-status");
@@ -1321,49 +1425,46 @@ async function persistMusicToFirestore(statusMessage = "✓ Saved & Synced to Bi
   };
   localStorage.setItem("bishopric_sacrament_cache_v1", JSON.stringify(cachePayload));
 
-  try {
-    const sacRef = doc(db, "home_content", "bishopric_sacrament_v1");
-    const snap = await getDoc(sacRef);
-    const existing = snap.exists() ? snap.data() : {};
-    const mergedSundays = { ...(existing.sundays || {}), ...sundaysMap };
-    // Ensure music fields from our local sundaysMap take precedence for every Sunday
-    Object.keys(sundaysMap).forEach(dKey => {
-      const localS = sundaysMap[dKey];
-      const remoteS = existing.sundays?.[dKey] || {};
-      mergedSundays[dKey] = {
-        ...remoteS,
-        ...localS,
-        chorister: localS.chorister ?? remoteS.chorister ?? "",
-        organist: localS.organist ?? remoteS.organist ?? "",
-        openingHymn: localS.openingHymn ?? remoteS.openingHymn ?? "",
-        sacramentHymn: localS.sacramentHymn ?? remoteS.sacramentHymn ?? "",
-        intermediateType: localS.intermediateType ?? remoteS.intermediateType ?? "hymn",
-        intermediateHymn: localS.intermediateHymn ?? remoteS.intermediateHymn ?? "",
-        musicalNumber: localS.musicalNumber ?? remoteS.musicalNumber ?? "",
-        closingHymn: localS.closingHymn ?? remoteS.closingHymn ?? ""
-      };
-    });
+  const run = async () => {
+    try {
+      const sacRef = doc(db, "home_content", "bishopric_sacrament_v1");
+      const snap = await getDoc(sacRef);
+      const existing = snap.exists() ? snap.data() : {};
+      const patch = buildMusicFieldPatch(existing);
+      if (Object.keys(patch).length > 0) {
+        const meta = {
+          updatedAt: new Date().toISOString(),
+          updatedBy: currentMusicUser?.name || "Ward Music Coordinator"
+        };
+        if (snap.exists()) {
+          await updateDoc(sacRef, { ...patch, ...meta });
+        } else {
+          const nested = {};
+          Object.entries(patch).forEach(([k, v]) => {
+            const parts = k.split(".");
+            let cur = nested;
+            parts.forEach((p, i) => {
+              if (i === parts.length - 1) cur[p] = v;
+              else { cur[p] = cur[p] || {}; cur = cur[p]; }
+            });
+          });
+          await setDoc(sacRef, { ...nested, ...meta }, { merge: true });
+        }
+      }
+      musicEditedFields.clear();
+      musicEditedLists.clear();
 
-    await setDoc(sacRef, {
-      ...existing,
-      months: { ...(existing.months || {}), ...monthsMap },
-      sundays: mergedSundays,
-      maxActiveYear: Math.max(customMaxSacYear, Number(existing.maxActiveYear) || 2027),
-      startTimes: { ...DEFAULT_SACRAMENT_START_TIMES, ...(existing.startTimes || {}), ...sacramentStartTimesMap },
-      accompanists: accompanistsList,
-      choristers: choristersList,
-      updatedAt: new Date().toISOString(),
-      updatedBy: currentMusicUser?.name || "Ward Music Coordinator"
-    });
-
-    if (topSt) topSt.textContent = statusMessage;
-    if (botSt) botSt.textContent = statusMessage;
-  } catch (err) {
-    console.warn("Could not save Music Planner to Firestore:", err);
-    notifyCloudSaveDenied(err); // v1.2.69
-    if (topSt) topSt.textContent = "Saved locally (offline)";
-    if (botSt) botSt.textContent = "Saved locally (will sync when online)";
-  }
+      if (topSt) topSt.textContent = statusMessage;
+      if (botSt) botSt.textContent = statusMessage;
+    } catch (err) {
+      console.warn("Could not save Music Planner to Firestore:", err);
+      notifyCloudSaveDenied(err); // v1.2.69
+      if (topSt) topSt.textContent = "Saved locally (offline)";
+      if (botSt) botSt.textContent = "Saved locally (will sync when online)";
+    }
+  };
+  musicPersistChain = musicPersistChain.then(run, run);
+  await musicPersistChain;
 }
 
 // ======================== RENDERING: WARD MUSIC PLANNER ========================
