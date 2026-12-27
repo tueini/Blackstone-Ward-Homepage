@@ -1,5 +1,7 @@
 # Blackstone Ward homepage project state
 
+- **2026-12-26 (Hosting v1.2.107 — Code Complete, local branch chuck/2026-12-26-td-closed-page-12106, not staged/deployed):** Home Music Planner saves now write only the music fields edited in that tab, as field-level Firestore updates on home_content/bishopric_sacrament_v1 (same safeguard as BW_Bish v1.3.85). Includes the v1.2.106 /td/ closed-season page. functions/ untouched at v1.4.24.
+
 - **2026-12-26 (Hosting v1.2.106 — Code Complete, local branch `chuck/2026-12-26-td-closed-page-12106`, not staged/deployed):** Added closed-season view to `public/td/index.html` driven by public-read `home_content/td_season_public` (defaults to closed outside active window); `functions/` untouched at `1.4.24`.
 
 **Functions v1.4.24 Code Complete, awaiting deployment approval: margin-guarded semantic cache + narrower Rule 9 (2026-12-26 ~12:15 PM ET, Chuck; Duane chose "Commit this narrower Rule 9 + cache fix as 1.4.24 (will re-warm cache after deploy)").** Branch ` chuck/2026-12-25-horus-cache-prompt-1424 `. Not pushed, not merged, not deployed; no Firestore writes.
