@@ -1,5 +1,8 @@
 # Blackstone Ward homepage project state
 
+- **2026-12-26 (Functions v1.4.25 — Code Complete, local branch chuck/2026-12-26-gh-39-chapters-tree-data, not deployed):** Duane [t1122u] asked to complete the remaining 5 General Handbook chapters. Added chapters 1, 2, 15, 16 and 21 to scripts/build-handbook-index.js (all 39 chapters, 0-38); chapter 16 (no subsections) gets chapter-level entry 16.0. functions/handbook-index.json: 39 chapters, 1,317 entries (was 34 / 1,269); previous entries unchanged. Embeddings rebuilt locally with embeddinggemma (1,317 x 768, in sync). Same run writes scripts/gh-tree/gh-tree-structure.json for the GH Tree Viewer: official groupings, 1,448 nodes (5 groups, 4 subgroups, 39 chapters, 1,400 section headings), lead snippets, official anchored URLs, per-node and overall hashes, builtAt, updates-page date October 2026, safety count checks. Private build data, not under public/. Functions 1.4.24 -> 1.4.25 locally; not deployed. Backup zzBackups/BW_Home/20261226-2107_pre_gh_39_chapters_tree_data/.
+
+
 - **2026-12-26 (Hosting v1.2.107 — Code Complete, local branch chuck/2026-12-26-td-closed-page-12106, not staged/deployed):** Home Music Planner saves now write only the music fields edited in that tab, as field-level Firestore updates on home_content/bishopric_sacrament_v1 (same safeguard as BW_Bish v1.3.85). Includes the v1.2.106 /td/ closed-season page. functions/ untouched at v1.4.24.
 
 - **2026-12-26 (Hosting v1.2.106 — Code Complete, local branch `chuck/2026-12-26-td-closed-page-12106`, not staged/deployed):** Added closed-season view to `public/td/index.html` driven by public-read `home_content/td_season_public` (defaults to closed outside active window); `functions/` untouched at `1.4.24`.
